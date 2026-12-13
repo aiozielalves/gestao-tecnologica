@@ -13,7 +13,7 @@ Resultado: `https://<seu-projeto>.pages.dev` com login (Google e link por e-mail
 3. Menu **Project Settings → API**: copie **Project URL** e a chave **anon public**. Cole em `web/config.js` (substituindo `COLE_AQUI...`) e faça commit. A chave anon é pública por natureza; quem protege os dados são as regras do banco.
 
 ## 2. Supabase: login
-1. **Authentication → URL Configuration**: em *Site URL* coloque o endereço do Cloudflare (passo 5, ex.: `https://gestaotecnologica.pages.dev`) e em *Redirect URLs* adicione o mesmo endereço com `/**` no fim.
+1. **Authentication → URL Configuration**: em *Site URL* coloque o endereço do Cloudflare (passo 5, ex.: `https://gestao-tecnologica.pages.dev`) e em *Redirect URLs* adicione o mesmo endereço com `/**` no fim.
 2. **Authentication → Providers → Email**: deixe habilitado (é o "link por e-mail").
 3. **Google** (opcional, mas recomendado):
    - Em console.cloud.google.com → APIs e serviços → Credenciais → Criar credencial → **ID do cliente OAuth** → Aplicativo da Web.
