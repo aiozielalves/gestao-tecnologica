@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from xml.etree import ElementTree as ET
 
 CONF = os.path.expanduser("~/.config/gestaotecnologica/sync.env")
-SITE = "https://gestaotecnologica.pages.dev"
+SITE = "https://gestao-tecnologica.pages.dev"
 UA = {"User-Agent": "GestaoTecnologica-sync/1.0"}
 NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
       "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships"}
