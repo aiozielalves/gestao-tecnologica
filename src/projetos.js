@@ -47,8 +47,8 @@ V.projetos = () => {
       <td>${c.av?pc(c.av,0):"—"}</td>
       <td>${c.mPrev!=null?pc(c.mPrev):"—"}</td>
       <td class="${c.mProj!=null&&c.mProj<0?"neg":""}">${c.mProj!=null?pc(c.mProj):"—"}</td>
-      <td>${PRJ_ATIVO(p.status)?fpill(c.k):""}</td>
-      <td>${readOnly()||!LIVE.db?"":`<button class="linkbtn" data-pe="${p.id}">editar</button> <button class="linkbtn danger" data-pd="${p.id}">excluir</button>`}</td></tr>`).join("");
+      <td>${PRJ_ATIVO(p.status)?fpill(c.k):""}</td><td>${pfPill(pfCalc(p.ficha,c.valor))}</td>
+      <td>${readOnly()||!LIVE.db?"":`<button class="linkbtn" data-pe="${p.id}">editar</button> <button class="linkbtn" data-ppf="${p.id}">viabilidade</button> <button class="linkbtn danger" data-pd="${p.id}">excluir</button>`}</td></tr>`).join("");
   return head_ + `${liveBanner()}
   <section class="grid g4">
     ${kpi("Carteira ativa", brlK(carteira), `${at.length} projeto${at.length===1?"":"s"} em andamento ou pausado${at.length===1?"":"s"}`)}
@@ -59,7 +59,7 @@ V.projetos = () => {
   <div id="prjFormBox"></div>
   <section class="panel"><h2>Projetos <small>${conc.length?`concluídos: margem realizada média ${pc(mConc)}`:"farol: custo consumido × avanço, margem esperada × prevista e prazo"}</small></h2>
     <div class="actions">${[["ativos","Ativos"],["proposta","Propostas"],["concluido","Concluídos"],["todos","Todos"]].map(([k,t])=>`<button class="btn sm" data-pf2="${k}" aria-pressed="${f===k}">${t}</button>`).join("")}<span id="liveStatus" class="status" role="status"></span></div>
-    ${vis.length?`<div class="tw"><table><thead><tr><th>Projeto / cliente</th><th style="text-align:left">Linha</th><th style="text-align:left">Status</th><th>Entrega</th><th>Contrato</th><th>Faturado</th><th>Custo real / prev.</th><th>Horas</th><th>Avanço</th><th>Margem prev.</th><th>Margem esperada</th><th>Farol</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+    ${vis.length?`<div class="tw"><table><thead><tr><th>Projeto / cliente</th><th style="text-align:left">Linha</th><th style="text-align:left">Status</th><th>Entrega</th><th>Contrato</th><th>Faturado</th><th>Custo real / prev.</th><th>Horas</th><th>Avanço</th><th>Margem prev.</th><th>Margem esperada</th><th>Farol</th><th>Viabilidade</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
       :`<div class="empty">${L.length?"Nenhum projeto neste filtro.":"Nenhum projeto cadastrado. Use “Novo projeto” para começar a carteira."}</div>`}
   </section>
   ${porLinha.length?`<section class="panel"><h2>Carteira ativa por linha de receita</h2><div class="tw"><table><tbody>${porLinha.map(x=>`<tr><td><span class="dot" style="background:${x.ch.cor}"></span> ${esc(x.ch.nome)}</td><td>${x.n} projeto(s)</td><td>${brlK(x.v)}</td><td class="dim">${pc(carteira?x.v/carteira:0,0)}</td></tr>`).join("")}</tbody></table></div></section>`:""}
@@ -104,6 +104,7 @@ function bindProjetos(){
   const nb=document.getElementById("prjNovo"); if(nb) nb.onclick=()=>prjForm(null);
   main.querySelectorAll("[data-pf2]").forEach(b=>b.onclick=()=>{ ui3.prjFiltro=b.dataset.pf2; store.set("prjFiltro",ui3.prjFiltro); rerenderKeep(); });
   main.querySelectorAll("[data-pe]").forEach(b=>b.onclick=()=>prjForm(LIVE.projetos.find(p=>p.id===b.dataset.pe)));
+  main.querySelectorAll("[data-ppf]").forEach(b=>b.onclick=()=>pfForm("projetos", LIVE.projetos.find(p=>p.id===b.dataset.ppf), "prjFormBox"));
   main.querySelectorAll("[data-pd]").forEach(b=>b.onclick=()=>{ const id=b.dataset.pd; if(ui.confirm!==id){ ui.confirm=id; b.textContent="confirmar exclusão"; setTimeout(()=>{ if(ui.confirm===id){ ui.confirm=null; b.textContent="excluir"; } },4000); return; }
     ui.confirm=null; write(()=>LIVE.db.doc("projetos/"+id).delete(), "Projeto excluído."); });
 }

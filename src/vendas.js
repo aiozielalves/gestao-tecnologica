@@ -52,17 +52,18 @@ V.vendas = () => {
   const alertas = ab.filter(x=>x.c.alerta);
   const kpi = (lab,val,sub) => `<div class="panel kpi"><span class="lab">${lab}</span><span class="val">${val}</span><span class="sub">${sub}</span></div>`;
   const dt = d => d ? new Date(d+"T12:00").toLocaleDateString("pt-BR") : "—";
-  const flags = c => [c.passoAtrasado?"próximo passo vencido":"", c.fechAtrasado?"fechamento previsto já passou":"", c.parada?"sem atualização há 15+ dias":"", c.semPasso?"sem próximo passo":""].filter(Boolean);
+  const flags = (c,o) => [c.passoAtrasado?"próximo passo vencido":"", c.fechAtrasado?"fechamento previsto já passou":"", c.parada?"sem atualização há 15+ dias":"", c.semPasso?"sem próximo passo":"", o&&["proposta","negociacao"].includes(o.etapa)&&!pfCalc(o.ficha,0).avaliado?"sem análise de viabilidade":""].filter(Boolean);
   const ro = readOnly()||!LIVE.db;
-  const card = ({o,c}) => { const et=VD_ETAPAS.findIndex(e=>e.k===o.etapa); const fl=flags(c);
+  const card = ({o,c}) => { const et=VD_ETAPAS.findIndex(e=>e.k===o.etapa); const fl=flags(c,o); const pf=pfCalc(o.ficha,c.total);
     return `<div class="vdcard${c.alerta?" vdalert":""}">
       <div class="vdtop"><b>${esc(o.titulo||"(sem título)")}</b><span class="chip">${c.rec?"Serviço":"Projeto"}</span></div>
       <div class="dim">${esc(o.cliente||"—")}${o.responsavel?` · ${esc(o.responsavel)}`:""}</div>
       <div class="vdval">${vdValorTxt(o,c)} <span class="dim">· ${pc(c.prob,0)}</span></div>
+      ${pf.avaliado?`<div>${pfPill(pf)}${pf.temFin?` <span class="dim" style="font-size:12px">margem ${brlK(pf.margem)}</span>`:""}</div>`:""}
       <div class="dim" style="font-size:12px">Fechamento: ${dt(o.fechamento)}</div>
       ${o.proxPasso?`<div style="font-size:12px">→ ${esc(o.proxPasso)}${o.proxData?` <span class="${c.passoAtrasado?"neg":"dim"}">(${dt(o.proxData)})</span>`:""}</div>`:""}
       ${fl.length?`<div class="neg" style="font-size:12px">${esc(fl.join(" · "))}</div>`:""}
-      ${ro?"":`<div class="vdbtns">${et>0?`<button class="linkbtn" data-vmv="${o.id}|-1" title="Voltar etapa">←</button>`:""}<button class="linkbtn" data-vme="${o.id}">editar</button>${et<3?`<button class="linkbtn" data-vmv="${o.id}|1" title="Avançar etapa">→</button>`:""}${et===3?`<button class="linkbtn" data-vwin="${o.id}">ganho</button>`:""}<button class="linkbtn danger" data-vlose="${o.id}">perdido</button></div>`}
+      ${ro?"":`<div class="vdbtns">${et>0?`<button class="linkbtn" data-vmv="${o.id}|-1" title="Voltar etapa">←</button>`:""}<button class="linkbtn" data-vme="${o.id}">editar</button><button class="linkbtn" data-vpf="${o.id}">viabilidade</button>${et<3?`<button class="linkbtn" data-vmv="${o.id}|1" title="Avançar etapa">→</button>`:""}${et===3?`<button class="linkbtn" data-vwin="${o.id}">ganho</button>`:""}<button class="linkbtn danger" data-vlose="${o.id}">perdido</button></div>`}
     </div>`; };
   const funil = `<div class="vdboard">${VD_ETAPAS.filter(e=>VD_ABERTAS.includes(e.k)).map(e=>{ const xs=ab.filter(x=>x.o.etapa===e.k).sort((a,b)=>String(a.o.fechamento||"9").localeCompare(String(b.o.fechamento||"9")));
       return `<div class="vdcol"><div class="vdcolh"><b>${e.t}</b><span class="dim">${xs.length} · ${brlK(sum(xs.map(x=>x.c.total)))}</span></div>${xs.map(card).join("")||`<div class="dim" style="font-size:12px;padding:8px">Nenhuma.</div>`}</div>`; }).join("")}</div>`;
@@ -72,13 +73,13 @@ V.vendas = () => {
     let orc=null; try{ const {P:Pl}=planYear(mm.ano); orc=sum(CANAIS.map(ch=>(Pl[ch.receita]||[])[mm.m]||0)); }catch(e){}
     return {...mm, n:xs.length, total:sum(xs.map(x=>x.c.total)), pond:sum(xs.map(x=>x.c.pond)), orc}; });
   function i0(mm){ return mm.key===meses6[0].key; }
-  const lista = `<div class="tw"><table><thead><tr><th>Oportunidade / cliente</th><th style="text-align:left">Tipo</th><th style="text-align:left">Etapa</th><th>Valor</th><th>Prob.</th><th>Ponderado</th><th>Fechamento</th><th style="text-align:left">Próximo passo</th><th></th></tr></thead><tbody>
+  const lista = `<div class="tw"><table><thead><tr><th>Oportunidade / cliente</th><th style="text-align:left">Tipo</th><th style="text-align:left">Etapa</th><th>Valor</th><th>Prob.</th><th>Ponderado</th><th>Fechamento</th><th>Viabilidade</th><th style="text-align:left">Próximo passo</th><th></th></tr></thead><tbody>
     ${C.slice().sort((a,b)=>VD_ETAPAS.findIndex(e=>e.k===a.o.etapa)-VD_ETAPAS.findIndex(e=>e.k===b.o.etapa)||String(a.o.fechamento||"9").localeCompare(String(b.o.fechamento||"9"))).map(({o,c})=>`<tr>
       <td><b>${esc(o.titulo||"")}</b><div class="dim" style="font-size:12px">${esc(o.cliente||"")}${o.responsavel?` · ${esc(o.responsavel)}`:""}</div></td>
       <td style="text-align:left">${c.rec?"Serviço":"Projeto"}</td><td style="text-align:left">${vdEtapa(o.etapa).t}${o.etapa==="perdido"&&o.motivoPerda?`<div class="dim" style="font-size:12px">${esc(o.motivoPerda)}</div>`:""}${o.convertido?`<div class="dim" style="font-size:12px">virou ${o.convertido==="servicos"?"contrato":"projeto"}</div>`:""}</td>
-      <td>${vdValorTxt(o,c)}</td><td>${pc(c.prob,0)}</td><td>${c.aberta?brl(c.pond):"—"}</td><td class="${c.fechAtrasado?"neg":""}">${dt(o.fechamento)}</td>
+      <td>${vdValorTxt(o,c)}</td><td>${pc(c.prob,0)}</td><td>${c.aberta?brl(c.pond):"—"}</td><td class="${c.fechAtrasado?"neg":""}">${dt(o.fechamento)}</td><td>${pfPill(pfCalc(o.ficha,c.total))}</td>
       <td style="text-align:left">${esc(o.proxPasso||"")}${o.proxData?` <span class="${c.passoAtrasado?"neg":"dim"}">(${dt(o.proxData)})</span>`:""}</td>
-      <td>${ro?"":`<button class="linkbtn" data-vme="${o.id}">editar</button>${o.etapa==="ganho"&&!o.convertido?` <button class="linkbtn" data-vconv="${o.id}">gerar ${c.rec?"contrato":"projeto"}</button>`:""} <button class="linkbtn danger" data-vdel="${o.id}">excluir</button>`}</td></tr>`).join("")}
+      <td>${ro?"":`<button class="linkbtn" data-vme="${o.id}">editar</button> <button class="linkbtn" data-vpf="${o.id}">viabilidade</button>${o.etapa==="ganho"&&!o.convertido?` <button class="linkbtn" data-vconv="${o.id}">gerar ${c.rec?"contrato":"projeto"}</button>`:""} <button class="linkbtn danger" data-vdel="${o.id}">excluir</button>`}</td></tr>`).join("")}
   </tbody></table></div>`;
   const motivos = {}; per.forEach(x=>{ const k=x.o.motivoPerda||"Não informado"; motivos[k]=(motivos[k]||0)+1; });
   const origens = {}; C.forEach(x=>{ const k=x.o.origem||"Não informada"; (origens[k] ||= {n:0,g:0,v:0}); origens[k].n++; if(x.o.etapa==="ganho"){ origens[k].g++; origens[k].v+=x.c.total; } });
@@ -157,7 +158,7 @@ function vdConverter(o){
       responsavel:o.responsavel||"", obs:`Gerado do funil de vendas (${o.titulo}). ${o.obs||""}`.trim(), origemOport:o.id, criadoEm:Date.now(), criadoPor:LIVE.me, atualizadoEm:Date.now(), atualizadoPor:LIVE.me};
     write(async()=>{ await LIVE.db.collection("servicos").add(d); await LIVE.db.doc("oportunidades/"+o.id).set({...o, convertido:"servicos", atualizadoEm:Date.now()}); }, "Contrato criado em Serviços: complete custo, horas e reajuste lá.");
   } else {
-    const d={nome:o.titulo, cliente:o.cliente||"", linha:o.linha, status:"andamento", responsavel:o.responsavel||"", inicio:hoje, fim:null, valor:c.total, faturado:0,
+    const fi=o.ficha||{}; const d={nome:o.titulo, cliente:o.cliente||"", linha:o.linha, status:"andamento", responsavel:o.responsavel||"", inicio:fi.inicio||hoje, fim:fi.fim||null, ...(o.ficha?{ficha:o.ficha}:{}), valor:c.total, faturado:0,
       custoPrev:null, custoReal:0, horasPrev:null, horasReal:0, avanco:0, obs:`Gerado do funil de vendas. ${o.obs||""}`.trim(), origemOport:o.id, criadoEm:Date.now(), criadoPor:LIVE.me, atualizadoEm:Date.now(), atualizadoPor:LIVE.me};
     write(async()=>{ await LIVE.db.collection("projetos").add(d); await LIVE.db.doc("oportunidades/"+o.id).set({...o, convertido:"projetos", atualizadoEm:Date.now()}); }, "Projeto criado em Projetos: complete custo e horas previstos lá.");
   }
@@ -170,7 +171,10 @@ function bindVendas(){
   main.querySelectorAll("[data-vme]").forEach(b=>b.onclick=()=>vdForm(byId(b.dataset.vme)));
   main.querySelectorAll("[data-vmv]").forEach(b=>b.onclick=()=>{ const [id,dir]=b.dataset.vmv.split("|"); const o=byId(id); const i=VD_ABERTAS.indexOf(o.etapa)+(+dir); if(i<0||i>=VD_ABERTAS.length) return;
     vdSet(o,{etapa:VD_ABERTAS[i], prob:null}, `Movida para ${vdEtapa(VD_ABERTAS[i]).t}.`); });
-  main.querySelectorAll("[data-vwin]").forEach(b=>b.onclick=()=>{ const o=byId(b.dataset.vwin); vdSet(o,{etapa:"ganho", prob:null, encerradoEm:Date.now()}, "Oportunidade ganha. Em Lista, use “gerar projeto/contrato”."); });
+  main.querySelectorAll("[data-vpf]").forEach(b=>b.onclick=()=>pfForm("oportunidades", byId(b.dataset.vpf), "vdFormBox"));
+  main.querySelectorAll("[data-vwin]").forEach(b=>b.onclick=()=>{ const o=byId(b.dataset.vwin); const pf=pfCalc(o.ficha,vdCalc(o).total);
+    if((!pf.avaliado||pf.nota<55) && b.dataset.c!=="1"){ b.dataset.c="1"; b.textContent=pf.avaliado?`nota ${pf.nota} (não aprovar): confirmar ganho?`:"sem análise de viabilidade: confirmar ganho?"; setTimeout(()=>{ b.dataset.c=""; b.textContent="ganho"; },5000); return; }
+    vdSet(o,{etapa:"ganho", prob:null, encerradoEm:Date.now()}, "Oportunidade ganha. Em Lista, use “gerar projeto/contrato”."); });
   main.querySelectorAll("[data-vlose]").forEach(b=>b.onclick=()=>{ const o=byId(b.dataset.vlose); vdForm({...o, etapa:"perdido"}, "voMot"); });
   main.querySelectorAll("[data-vconv]").forEach(b=>b.onclick=()=>{ const o=byId(b.dataset.vconv); if(b.dataset.c!=="1"){ b.dataset.c="1"; b.textContent="confirmar"; setTimeout(()=>{ b.dataset.c=""; b.textContent=vdCalc(o).rec?"gerar contrato":"gerar projeto"; },4000); return; } b.disabled=true; vdConverter(o); });
   main.querySelectorAll("[data-vdel]").forEach(b=>b.onclick=()=>{ const id=b.dataset.vdel; if(ui.confirm!==id){ ui.confirm=id; b.textContent="confirmar exclusão"; setTimeout(()=>{ if(ui.confirm===id){ ui.confirm=null; b.textContent="excluir"; } },4000); return; }

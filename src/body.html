@@ -10,6 +10,7 @@
       <a href="#caixa" class="snapnav">Fluxo de caixa</a>
     </div>
     <div class="navgrp nav"><h6>Comercial e entregas</h6>
+      <a href="#portfolio">Portfólio de projetos</a>
       <a href="#vendas">Funil de vendas</a>
       <a href="#projetos">Projetos</a>
       <a href="#servicos">Serviços</a>
@@ -291,7 +292,7 @@ V.caixa = () => {
 
 /* ---------- Dados compartilhados (db) ---------- */
 const ST = {aberta:["Aberta","ate"], andamento:["Em andamento","med"], resolvida:["Resolvida","fav"]};
-const LIVE = {projetos:null, servicos:null, oport:null, db:null, user:null, me:null, canWrite:null, pend:null, acoes:null, err:null, members:[], lanc:[], imps:[], saipos:{}, planos:{}, planContas:{}, maps:{}, lancVer:0, planVer:0, _pcSub:{}, hist:{}, snap:null, cfgDocs:null, cfgLoaded:false, cfgVer:0, rels:{}, isAdmin:null};
+const LIVE = {projetos:null, servicos:null, oport:null, equipe:null, pfDoc:null, db:null, user:null, me:null, canWrite:null, pend:null, acoes:null, err:null, members:[], lanc:[], imps:[], saipos:{}, planos:{}, planContas:{}, maps:{}, lancVer:0, planVer:0, _pcSub:{}, hist:{}, snap:null, cfgDocs:null, cfgLoaded:false, cfgVer:0, rels:{}, isAdmin:null};
 const ui = {pendFiltro: store.get("pendFiltro","ativas"), editPend:null, editAcao:null, prefill:null, confirm:null};
 const today = () => new Date().toISOString().slice(0,10);
 const fmtDate = s => s ? s.split("-").reverse().join("/") : "";
@@ -339,8 +340,10 @@ function updateCounts(){
   if(!db){ clearTimeout(timer); LIVE.err="nodb"; onLive(); return; }
   if(user){ try{ LIVE.me=await user.id(); }catch(e){} try{ LIVE.canWrite=await user.can("data.write"); }catch(e){} }
   db.collection("pendencias").onSnapshot(s=>{ clearTimeout(timer); LIVE.err=null; LIVE.pend=s.docs.map(d=>({id:d.id,...d.data()})); onLive(); }, e=>{ clearTimeout(timer); LIVE.err=e.code; onLive(); });
-  db.collection("projetos").onSnapshot(s=>{ LIVE.projetos=s.docs.map(d=>({id:d.id,...d.data()})); const a=document.activeElement; if(["projetos","vendas"].includes(curRoute()) && !(a&&a.closest&&a.closest("#prjForm"))) rerenderKeep(); }, ()=>{ LIVE.projetos=[]; if(curRoute()==="projetos") rerenderKeep(); });
-  db.collection("oportunidades").onSnapshot(s=>{ LIVE.oport=s.docs.map(d=>({id:d.id,...d.data()})); const a=document.activeElement; if(curRoute()==="vendas" && !(a&&a.closest&&a.closest("#vdForm"))) rerenderKeep(); }, ()=>{ LIVE.oport=[]; if(curRoute()==="vendas") rerenderKeep(); });
+  db.collection("projetos").onSnapshot(s=>{ LIVE.projetos=s.docs.map(d=>({id:d.id,...d.data()})); const a=document.activeElement; if(["projetos","vendas","portfolio"].includes(curRoute()) && !(a&&a.closest&&a.closest("#prjForm,#pfForm"))) rerenderKeep(); }, ()=>{ LIVE.projetos=[]; if(curRoute()==="projetos") rerenderKeep(); });
+  db.collection("oportunidades").onSnapshot(s=>{ LIVE.oport=s.docs.map(d=>({id:d.id,...d.data()})); const a=document.activeElement; if(["vendas","portfolio"].includes(curRoute()) && !(a&&a.closest&&a.closest("#vdForm,#pfForm"))) rerenderKeep(); }, ()=>{ LIVE.oport=[]; if(["vendas","portfolio"].includes(curRoute())) rerenderKeep(); });
+  db.collection("equipe").onSnapshot(s=>{ LIVE.equipe=s.docs.map(d=>({id:d.id,...d.data()})); const a=document.activeElement; if(curRoute()==="portfolio" && !(a&&a.closest&&a.closest("#pfEqForm,#pfForm,#pfAcaoForm"))) rerenderKeep(); }, ()=>{ LIVE.equipe=[]; });
+  db.collection("portfolio").onSnapshot(s=>{ const d=s.docs.find(x=>x.id==="estrategia"); LIVE.pfDoc=d?d.data():{}; const a=document.activeElement; if(curRoute()==="portfolio" && !ui6.pfMetaEdit && !(a&&a.closest&&a.closest("#pfEqForm,#pfForm,#pfAcaoForm"))) rerenderKeep(); }, ()=>{ LIVE.pfDoc={}; });
   db.collection("servicos").onSnapshot(s=>{ LIVE.servicos=s.docs.map(d=>({id:d.id,...d.data()})); const a=document.activeElement; if(curRoute()==="servicos" && !(a&&a.closest&&a.closest("#srvForm"))) rerenderKeep(); }, ()=>{ LIVE.servicos=[]; if(curRoute()==="servicos") rerenderKeep(); });
   db.collection("acoes").onSnapshot(s=>{ LIVE.acoes=s.docs.map(d=>({id:d.id,...d.data()})); onLive(); }, e=>{ LIVE.err=e.code; onLive(); });
   const docs = s => s.docs.map(d=>({id:d.id,...d.data()}));
@@ -566,6 +569,7 @@ function arqBody(){
 /*__PROJETOS__*/
 /*__SERVICOS__*/
 /*__VENDAS__*/
+/*__PORTFOLIO__*/
 /*__SAIPOS__*/
 /* ---------- Router ---------- */
 const ROUTES = Object.keys(V);
@@ -622,6 +626,7 @@ function render(){
   if(r==="projetos") bindProjetos();
   if(r==="servicos") bindServicos();
   if(r==="vendas") bindVendas();
+  if(r==="portfolio") bindPortfolio();
   if(r==="produtos"){ bindPreco(); main.querySelectorAll("[data-scroll]").forEach(a=>a.onclick=e=>{ e.preventDefault(); const t=document.getElementById(a.dataset.scroll); if(t) t.scrollIntoView({block:"start"}); });
     if(ui.goPesquisa){ ui.goPesquisa=false; const t=document.getElementById("pesquisa"); if(t) t.scrollIntoView({block:"start"}); const pr=document.getElementById("cfPreco"); if(pr) pr.focus({preventScroll:true}); } }
   const sp=document.getElementById("simPct"); if(sp) sp.oninput=()=>{ const p=+sp.value/100, g=p*+sp.dataset.big*+sp.dataset.dm; document.getElementById("simPctV").textContent=sp.value+"%"; document.getElementById("simGanho").textContent=brlK(g); document.getElementById("simAno").textContent=brlK(g*12); };
