@@ -292,7 +292,7 @@ V.caixa = () => {
 
 /* ---------- Dados compartilhados (db) ---------- */
 const ST = {aberta:["Aberta","ate"], andamento:["Em andamento","med"], resolvida:["Resolvida","fav"]};
-const LIVE = {projetos:null, servicos:null, oport:null, equipe:null, pfDoc:null, db:null, user:null, me:null, canWrite:null, pend:null, acoes:null, err:null, members:[], lanc:[], imps:[], saipos:{}, planos:{}, planContas:{}, maps:{}, lancVer:0, planVer:0, _pcSub:{}, hist:{}, snap:null, cfgDocs:null, cfgLoaded:false, cfgVer:0, rels:{}, isAdmin:null};
+const LIVE = {projetos:null, servicos:null, oport:null, equipe:null, eqVer:0, pfDoc:null, db:null, user:null, me:null, canWrite:null, pend:null, acoes:null, err:null, members:[], lanc:[], imps:[], saipos:{}, planos:{}, planContas:{}, maps:{}, lancVer:0, planVer:0, _pcSub:{}, hist:{}, snap:null, cfgDocs:null, cfgLoaded:false, cfgVer:0, rels:{}, isAdmin:null};
 const ui = {pendFiltro: store.get("pendFiltro","ativas"), editPend:null, editAcao:null, prefill:null, confirm:null};
 const today = () => new Date().toISOString().slice(0,10);
 const fmtDate = s => s ? s.split("-").reverse().join("/") : "";
@@ -342,7 +342,7 @@ function updateCounts(){
   db.collection("pendencias").onSnapshot(s=>{ clearTimeout(timer); LIVE.err=null; LIVE.pend=s.docs.map(d=>({id:d.id,...d.data()})); onLive(); }, e=>{ clearTimeout(timer); LIVE.err=e.code; onLive(); });
   db.collection("projetos").onSnapshot(s=>{ LIVE.projetos=s.docs.map(d=>({id:d.id,...d.data()})); const a=document.activeElement; if(["projetos","vendas","portfolio"].includes(curRoute()) && !(a&&a.closest&&a.closest("#prjForm,#pfForm"))) rerenderKeep(); }, ()=>{ LIVE.projetos=[]; if(curRoute()==="projetos") rerenderKeep(); });
   db.collection("oportunidades").onSnapshot(s=>{ LIVE.oport=s.docs.map(d=>({id:d.id,...d.data()})); const a=document.activeElement; if(["vendas","portfolio"].includes(curRoute()) && !(a&&a.closest&&a.closest("#vdForm,#pfForm"))) rerenderKeep(); }, ()=>{ LIVE.oport=[]; if(["vendas","portfolio"].includes(curRoute())) rerenderKeep(); });
-  db.collection("equipe").onSnapshot(s=>{ LIVE.equipe=s.docs.map(d=>({id:d.id,...d.data()})); const a=document.activeElement; if(curRoute()==="portfolio" && !(a&&a.closest&&a.closest("#pfEqForm,#pfForm,#pfAcaoForm"))) rerenderKeep(); }, ()=>{ LIVE.equipe=[]; });
+  db.collection("equipe").onSnapshot(s=>{ LIVE.equipe=s.docs.map(d=>({id:d.id,...d.data()})); LIVE.eqVer++; onModel(); const a=document.activeElement; if(curRoute()==="portfolio" && !(a&&a.closest&&a.closest("#pfEqForm,#pfForm,#pfAcaoForm"))) rerenderKeep(); }, ()=>{ LIVE.equipe=[]; });
   db.collection("portfolio").onSnapshot(s=>{ const d=s.docs.find(x=>x.id==="estrategia"); LIVE.pfDoc=d?d.data():{}; const a=document.activeElement; if(curRoute()==="portfolio" && !ui6.pfMetaEdit && !(a&&a.closest&&a.closest("#pfEqForm,#pfForm,#pfAcaoForm"))) rerenderKeep(); }, ()=>{ LIVE.pfDoc={}; });
   db.collection("servicos").onSnapshot(s=>{ LIVE.servicos=s.docs.map(d=>({id:d.id,...d.data()})); const a=document.activeElement; if(curRoute()==="servicos" && !(a&&a.closest&&a.closest("#srvForm"))) rerenderKeep(); }, ()=>{ LIVE.servicos=[]; if(curRoute()==="servicos") rerenderKeep(); });
   db.collection("acoes").onSnapshot(s=>{ LIVE.acoes=s.docs.map(d=>({id:d.id,...d.data()})); onLive(); }, e=>{ LIVE.err=e.code; onLive(); });

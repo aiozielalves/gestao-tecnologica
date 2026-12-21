@@ -39,7 +39,7 @@ V.orcamento = () => {
     for (const c of cs){
       const m=meta[c.id]||{}, cc=contaCfg(ANO,c.id), ov=cc.ov||{}, der=DERIVED.has(c.id)&&false;
       const mets = hist ? [["planilha","Orçamento importado da planilha"],...METODOS] : METODOS;
-      const pctTxt = m.met==="pct" && m.pct!=null ? ` <span class="dim" title="% da receita usado">${pc(m.pct)}</span>` : "";
+      const pctTxt = (m.met==="pct" && m.pct!=null ? ` <span class="dim" title="% da receita usado">${pc(m.pct)}</span>` : "") + (m.met==="equipe" ? ` <a class="dim" href="#portfolio" title="Soma do custo mensal das pessoas fixas alocadas nesta conta (Portfólio › Equipe). Ajustes manuais por mês continuam valendo.">↺ ${(LIVE.equipe||[]).filter(e=>eqFixo(e)&&eqContaPadrao(e)===c.id).length} pessoa(s)</a>` : "");
       const ty2=sumY(P[c.id]), pty = prev ? sumY(prev.R[c.id]) : null;
       rows+=`<tr class="sub" data-conta="${c.id}"><td title="${c.cod?"Código Conta Azul "+c.cod:""}">${esc(c.n)}${cc.nota?` <span class="dim" title="${esc(cc.nota)}">✎</span>`:""}</td>
         <td style="text-align:left">${lock?`<span class="dim">${esc((mets.find(x=>x[0]===m.met)||[])[1]||m.met)}</span>`:`<select class="inl" data-met="${c.id}">${mets.map(([k,t])=>`<option value="${k}" ${m.met===k?"selected":""}>${t}</option>`).join("")}</select>`}${pctTxt}${m.met==="fixo"&&!lock?` <input class="inl num" data-fixo="${c.id}" value="${cc.fixo??""}" placeholder="R$/mês" inputmode="decimal">`:""}${m.met==="pct"&&!lock?` <input class="inl num" data-pct="${c.id}" value="${cc.pct??""}" placeholder="% auto" inputmode="decimal" style="width:62px">`:""}</td>

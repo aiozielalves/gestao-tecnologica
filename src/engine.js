@@ -30,7 +30,24 @@ const pad2 = n => String(n).padStart(2,"0");
 const ymKey = (ano,m) => ano+"-"+pad2(m);
 const r2 = v => Math.round((+v||0)*100)/100;
 const zeros = () => Array(12).fill(0);
-const METODOS = [["media","Média da janela"],["sazonal","Mesmo mês do ano anterior"],["ultimo","Último mês realizado"],["pct","% da receita"],["fixo","Valor fixo mensal"],["zero","Zerado"]];
+const METODOS = [["media","Média da janela"],["sazonal","Mesmo mês do ano anterior"],["ultimo","Último mês realizado"],["pct","% da receita"],["fixo","Valor fixo mensal"],["equipe","Equipe (automático)"],["zero","Zerado"]];
+/* Equipe → Planejamento: custo fixo (estrutura, despesa fixa e equipe própria A2) entra automático na conta de cada pessoa */
+const EQ_FIXAS = ["Despesa fixa","A2 · Equipe"];
+const eqFixo = e => !!e && (e.alvo==="estrutura" || EQ_FIXAS.includes(e.rubrica));
+function eqContaPadrao(e){
+  if (e.conta && CONTA[e.conta]) return e.conta;
+  const fx = B.contas.filter(c=>grupoPapel(c.g)==="fixa");
+  const dir = /\b(ceo|cto|cfo|coo|diretor|diretora|s[oó]cio|s[oó]cia|presidente)\b/i.test(e.funcao||"") ? fx.find(c=>/pr[oó][\s-]?labore/i.test(c.n)) : null;
+  return (dir || fx.find(c=>/sal[aá]rio/i.test(c.n)) || fx[0] || {}).id || null;
+}
+function eqPlanAno(ano){
+  const out = {};
+  for (const e of (LIVE.equipe||[])){ if (!eqFixo(e)) continue; const id=eqContaPadrao(e); if (!id) continue;
+    const a=e.inicio?(+e.inicio.slice(0,4))*12+(+e.inicio.slice(5,7)-1):null, b=e.fim?(+e.fim.slice(0,4))*12+(+e.fim.slice(5,7)-1):null, v=(out[id] ||= zeros());
+    for (let i=0;i<12;i++){ const k=ano*12+i; if ((a==null||k>=a) && (b==null||k<=b)) v[i] += +e.mensal||0; } }
+  for (const id of Object.keys(out)) if (!out[id].some(Boolean)) delete out[id];
+  return out;
+}
 const grupoPapel = g => ((CFG.estrutura.grupos.find(x=>x.id===g))||{}).papel;
 const recOperacionais = () => { const ids = CANAIS.map(c=>c.receita); return ids.length ? ids : B.contas.filter(c=>grupoPapel(c.g)==="receita" && !c.naoOperacional).map(c=>c.id); };
 const PCT_REF = id => { const c=CONTA[id]; if (c && c.ref && c.ref.length) return c.ref; const ch=CANAIS.find(k=>k.cmv===id||(k.deducoes||[]).includes(id)); return ch ? [ch.receita] : recOperacionais(); };
@@ -72,7 +89,7 @@ function baseWindow(ano, n){
 }
 const _planCache = {};
 function planYear(ano){
-  const key = ano+"|"+(LIVE.planVer||0)+"|"+(LIVE.lancVer||0)+"|"+(LIVE.cfgVer||0);
+  const key = ano+"|"+(LIVE.planVer||0)+"|"+(LIVE.lancVer||0)+"|"+(LIVE.cfgVer||0)+"|"+(LIVE.eqVer||0);
   if (_planCache[key]) return _planCache[key];
   const P=planCfg(ano), n=+P.janela||6, W=baseWindow(ano,n);
   const orcBase = LIVE.hist[ano] && LIVE.hist[ano].orc;
@@ -82,7 +99,8 @@ function planYear(ano){
   const avg = id => W.length ? W.reduce((s,p)=>s+p.R[id][p.i],0)/W.length : 0;
   const last = id => W.length ? W[W.length-1].R[id][W[W.length-1].i] : 0;
   const prevYear = realYear(ano-1);
-  const methodOf = id => contaCfg(ano,id).metodo || (orcBase ? "planilha" : defMetodo(id));
+  const EQP = eqPlanAno(ano);
+  const methodOf = id => contaCfg(ano,id).metodo || (EQP[id] ? "equipe" : orcBase ? "planilha" : defMetodo(id));
   const lastIdx = W.length ? (W[W.length-1].y-(ano-1))*12 + W[W.length-1].i : 11;
   const steps = i => (i+12) - lastIdx;
   const order = [...B.contas.filter(c=>grupoPapel(c.g)==="receita"), ...B.contas.filter(c=>grupoPapel(c.g)!=="receita")];
@@ -98,6 +116,7 @@ function planYear(ano){
       const pct = cfg.pct!=null && cfg.pct!=="" ? (+cfg.pct)/100 : (den?num/den:0); meta[id]={pct};
       v = zeros().map((_,i)=>pct*refs.reduce((t,r)=>t+(out[r]?out[r][i]:0),0));
     }
+    else if (met==="equipe") v = (EQP[id]||zeros()).slice();
     else if (met==="fixo") v = zeros().map(()=>+cfg.fixo||0);
     else v = zeros();
     const aj=(+cfg.ajuste||0)/100; if (aj) v=v.map(x=>x*(1+aj));
