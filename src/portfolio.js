@@ -154,17 +154,25 @@ V.portfolio = () => {
   const EQ = LIVE.equipe || [];
   const prjNome = id => id==="estrutura" ? "Estrutura" : ((LIVE.projetos||[]).find(p=>p.id===id)||{}).nome || "—";
   const tri = e => { const m=pfEqMensalAno(e, ano); return [0,1,2,3].map(q=>sum(m.slice(q*3,q*3+3))); };
-  const eqOrd = EQ.slice().sort((a,b)=>(a.alvo==="estrutura"?0:1)-(b.alvo==="estrutura"?0:1) || prjNome(a.alvo).localeCompare(prjNome(b.alvo)) || String(a.pessoa).localeCompare(String(b.pessoa)));
+  const alvo1 = e => (eqPeriodos(e)[0]||{}).alvo || "estrutura";
+  const eqOrd = EQ.slice().sort((a,b)=>(alvo1(a)==="estrutura"?0:1)-(alvo1(b)==="estrutura"?0:1) || prjNome(alvo1(a)).localeCompare(prjNome(alvo1(b))) || String(a.pessoa).localeCompare(String(b.pessoa)));
+  const alocTxt = e => { const ps=eqPeriodos(e); if (!ps.length) return "Estrutura";
+    const tudo = ps.length===1 && !(ps[0].inicio && ps[0].inicio!==e.inicio) && !(ps[0].fim && ps[0].fim!==e.fim);
+    return ps.map(p=>`${esc(prjNome(p.alvo))} <span class="dim">${pfVig(p.inicio||e.inicio,p.fim||e.fim)}</span>`).join("<br>") + (tudo?"":`<br><span class="dim">Estrutura no restante</span>`); };
+  const eqR = eqResumoAno(ano);
+  const expBtn = id => ro ? `<span class="pill ${eqR.exp?"p-fav":"p-ate"}">${eqR.exp?"Expurgo ligado":"Custo integral"}</span>` : `<button class="btn sm ${eqR.exp?"pri":""}" id="${id}" aria-pressed="${eqR.exp}" title="Liga/desliga a retirada, do orçamento, dos meses em que a pessoa está coberta por projeto">${eqR.exp?"Expurgo ligado: só meses fora de projeto":"Expurgo desligado: custo integral do time"}</button>`;
   const eqTri = [0,1,2,3].map(q=>sum(EQ.map(e=>tri(e)[q])));
   const eqTab = EQ.length ? `<div class="tw"><table><thead><tr><th style="text-align:left">Pessoa</th><th style="text-align:left">Função</th><th style="text-align:left">Alocação</th><th style="text-align:left">Rubrica</th><th style="text-align:left">Planejamento</th><th>R$/mês</th><th>Período</th>${[1,2,3,4].map(q=>`<th>${q}T${String(ano).slice(2)}</th>`).join("")}<th>Total ${ano}</th><th></th></tr></thead><tbody>
-      ${eqOrd.map(e=>{ const t=tri(e); return `<tr><td style="text-align:left"><b>${esc(e.pessoa)}</b></td><td style="text-align:left">${esc(e.funcao||"")}</td><td style="text-align:left">${esc(prjNome(e.alvo))}</td><td style="text-align:left">${esc(e.rubrica||"")}</td><td style="text-align:left;font-size:12px">${eqFixo(e)?`<span class="chip">fixo</span> ${esc((CONTA[eqContaPadrao(e)]||{}).n||"sem conta")}`:`<span class="dim">custo do projeto</span>`}</td>
+      ${eqOrd.map(e=>{ const t=tri(e); return `<tr><td style="text-align:left"><b>${esc(e.pessoa)}</b></td><td style="text-align:left">${esc(e.funcao||"")}</td><td style="text-align:left;font-size:12px">${alocTxt(e)}</td><td style="text-align:left">${esc(e.rubrica||"")}</td><td style="text-align:left;font-size:12px">${esc((CONTA[eqContaPadrao(e)]||{}).n||"sem conta")}${(()=>{ const n=eqMeses(e,ano).filter(m=>m&&m.alvo!=="estrutura").length; return n?`<div class="dim">${n} ${n===1?"mês":"meses"} em projeto${eqR.exp?" (expurgado)":""}</div>`:""; })()}</td>
         <td>${brl(pfN(e.mensal))}${e.estimado?`<span class="dim" title="custo estimado, a ajustar">*</span>`:""}</td><td>${pfVig(e.inicio,e.fim).replace("? – ?","contínuo")}</td>${t.map(v=>`<td>${v?brlK(v):"—"}</td>`).join("")}<td><b>${brlK(sum(t))}</b></td>
         <td>${ro?"":`<button class="linkbtn" data-pfee="${e.id}">editar</button> <button class="linkbtn danger" data-pfed="${e.id}">excluir</button>`}</td></tr>`; }).join("")}
       <tr class="tot"><td colspan="5" style="text-align:left">Custo do time · ${EQ.length} pessoa${EQ.length===1?"":"s"}</td><td>${brlK(sum(EQ.filter(e=>pfEqMensalAno(e,ano).some(Boolean)).map(e=>pfN(e.mensal))))}<span class="dim">/mês</span></td><td></td>${eqTri.map(v=>`<td>${brlK(v)}</td>`).join("")}<td>${brlK(sum(eqTri))}</td><td></td></tr>
-    </tbody></table></div>${(()=>{ const ep=eqPlanAno(ano), ids=Object.keys(ep), tot=sum(ids.map(id=>sum(ep[id]))); return tot?`<p class="note">Custo fixo lançado automaticamente no <a href="#orcamento">Planejamento de ${ano}</a>: <b>${brlK(tot)}</b> no ano · ${ids.map(id=>`${esc((CONTA[id]||{}).n||id)} ${brlK(sum(ep[id]))}`).join(" · ")}. Pessoas em projeto (A1, a confirmar) ficam como custo do projeto, fora das despesas fixas.</p>`:""; })()}<p class="src">* custo estimado, a ajustar. Valores por trimestre do ano selecionado, pelo período de cada pessoa. Fixo = alocação em Estrutura ou rubrica Despesa fixa / A2 · Equipe.</p>` : `<div class="empty">Nenhuma pessoa alocada. Use “Adicionar pessoa” para montar o time por projeto.</div>`;
+    </tbody></table></div>
+    <div class="actions" style="align-items:center">${expBtn("eqExp2")}<span style="font-size:13px">No <a href="#orcamento">Planejamento de ${ano}</a>: custo integral ${brlK(eqR.it)} · coberto por projetos ${brlK(eqR.ct)} · <b>lançado ${brlK(eqR.lancado)}</b></span></div>
+    <p class="src">* custo estimado, a ajustar. Valores por trimestre do ano selecionado, pelo período total de cada pessoa. Todo o time entra no orçamento pela conta indicada; com o expurgo ligado, os meses em projeto saem do orçamento (são pagos pelo projeto).</p>` : `<div class="empty">Nenhuma pessoa alocada. Use “Adicionar pessoa” para montar o time por projeto.</div>`;
   // verba de equipe (rubrica A: margem na execução + A2) × consumo do time no período do projeto
-  const verba = at.map(x=>{ const A=x.c.R.find(r=>r.k==="A")||{m:0,n:0}; const vb=pfN(A.m)+pfN(A.n); const ps=EQ.filter(e=>e.alvo===x.id);
-      const cons=sum(ps.map(e=>pfN(e.mensal)*pfOverlap(e.inicio,e.fim,x.ini,x.fim))); return {x, vb, ps, cons, saldo:vb-cons}; }).filter(v=>v.vb||v.ps.length);
+  const verba = at.map(x=>{ const A=x.c.R.find(r=>r.k==="A")||{m:0,n:0}; const vb=pfN(A.m)+pfN(A.n); const ps=EQ.filter(e=>eqPeriodos(e).some(p=>p.alvo===x.id));
+      const cons=sum(ps.map(e=>sum(eqPeriodos(e).filter(p=>p.alvo===x.id).map(p=>pfN(e.mensal)*pfOverlap(p.inicio||e.inicio,p.fim||e.fim,x.ini,x.fim))))); return {x, vb, ps, cons, saldo:vb-cons}; }).filter(v=>v.vb||v.ps.length);
   const verbaTab = verba.length ? `<div class="tw"><table><thead><tr><th>Projeto</th><th>Verba de equipe (A)</th><th>Pessoas</th><th>R$/mês do time</th><th>Consumo no período</th><th>Saldo</th><th style="text-align:left">Leitura</th></tr></thead><tbody>${verba.map(v=>`<tr>
       <td><b>${esc(v.x.nome)}</b><div class="dim" style="font-size:12px">${pfVig(v.x.ini,v.x.fim)}</div></td><td>${brlK(v.vb)}</td><td>${v.ps.length}</td><td>${brl(sum(v.ps.map(e=>pfN(e.mensal))))}</td><td>${brlK(v.cons)}</td>
       <td class="${v.saldo<0?"neg":"pos"}"><b>${brlK(v.saldo)}</b></td>
@@ -276,24 +284,42 @@ function pfAcaoForm(i){
     const L=acoes.slice(); if(i!=null) L[i]=n; else L.push(n); box.innerHTML=""; pfSaveDoc({acoes:L}, "Ação salva."); };
 }
 function pfEqForm(e){
-  const box=document.getElementById("pfEqBox"); if(!box) return; e = e || {alvo:"estrutura", rubrica:PF_EQ_RUB[0]};
-  const alvos=[["estrutura","Estrutura (despesa fixa)"], ...(LIVE.projetos||[]).filter(p=>PRJ_ATIVO(p.status)||p.id===e.alvo).map(p=>[p.id,p.nome])];
+  const box=document.getElementById("pfEqBox"); if(!box) return; e = e || {rubrica:PF_EQ_RUB[0]};
+  const pers = eqPeriodos(e).map(p=>({...p}));
+  const prjs = (LIVE.projetos||[]).filter(p=>PRJ_ATIVO(p.status) || pers.some(x=>x.alvo===p.id));
+  const linhaP = (p,i) => `<div class="actions" data-per="${i}" style="gap:8px;align-items:end">
+      <label>Projeto<select class="inl" data-pa="${i}">${prjs.map(x=>`<option value="${x.id}" ${x.id===p.alvo?"selected":""}>${esc(x.nome)}</option>`).join("")}</select></label>
+      <label>De<input class="inl" type="date" data-pi="${i}" value="${esc(p.inicio||"")}"></label>
+      <label>Até<input class="inl" type="date" data-pf="${i}" value="${esc(p.fim||"")}"></label>
+      <button class="linkbtn danger" type="button" data-prm="${i}">remover</button></div>`;
   box.innerHTML=`<form class="panel" id="pfEqForm" autocomplete="off" style="background:var(--sunk)"><div class="form">
     <label>Pessoa<input id="peP" required maxlength="60" value="${esc(e.pessoa||"")}" placeholder="primeiro nome"></label>
     <label>Função<input id="peF" maxlength="60" value="${esc(e.funcao||"")}"></label>
-    <label>Alocação<select id="peA">${alvos.map(([k,t])=>`<option value="${esc(k)}" ${k===e.alvo?"selected":""}>${esc(t)}</option>`).join("")}</select></label>
     <label>Rubrica<select id="peR">${PF_EQ_RUB.map(r=>`<option ${r===e.rubrica?"selected":""}>${r}</option>`).join("")}</select></label>
-    <label>Conta no planejamento (custo fixo)<select id="peC2"><option value="">Automática</option>${B.contas.filter(c=>grupoPapel(c.g)==="fixa").map(c=>`<option value="${c.id}" ${c.id===e.conta?"selected":""}>${esc(c.n)}</option>`).join("")}</select></label>
+    <label>Conta no planejamento<select id="peC2"><option value="">Automática</option>${eqContasOpc().map(c=>`<option value="${c.id}" ${c.id===e.conta?"selected":""}>${esc(c.n)}</option>`).join("")}</select></label>
     <label>Custo mensal (R$)<input id="peM" inputmode="decimal" value="${e.mensal?nf2.format(e.mensal):""}"></label>
-    <label>Início<input id="peI" type="date" value="${esc(e.inicio||"")}"></label>
-    <label>Fim<input id="peE" type="date" value="${esc(e.fim||"")}"></label>
+    <label>Na empresa desde<input id="peI" type="date" value="${esc(e.inicio||"")}"></label>
+    <label>Até (vazio = contínuo)<input id="peE" type="date" value="${esc(e.fim||"")}"></label>
     <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="peS" ${e.estimado?"checked":""}> Custo estimado</label>
-  </div><div class="actions"><button class="btn pri sm" type="submit">Salvar</button><button class="btn sm" type="button" id="peC">Cancelar</button></div></form>`;
-  const $=id=>document.getElementById(id); $("peP").focus(); $("peC").onclick=()=>{ box.innerHTML=""; };
-  $("pfEqForm").onsubmit=ev=>{ ev.preventDefault(); const d={pessoa:$("peP").value.trim(), funcao:$("peF").value.trim(), alvo:$("peA").value, rubrica:$("peR").value, conta:$("peC2").value||null, mensal:parseBR($("peM").value)||0,
-      inicio:$("peI").value||null, fim:$("peE").value||null, estimado:$("peS").checked, atualizadoEm:Date.now(), atualizadoPor:LIVE.me}; if(!d.pessoa) return; box.innerHTML="";
+  </div>
+  <h3 style="margin:10px 0 4px">Períodos em projeto <small class="dim">fora desses períodos a pessoa é custo de estrutura; datas vazias = todo o período da pessoa</small></h3>
+  <div id="pePers"></div>
+  ${prjs.length?`<div class="actions"><button class="btn sm" type="button" id="peAdd">+ período em projeto</button></div>`:`<p class="dim" style="font-size:12px">Nenhum projeto ativo para alocar.</p>`}
+  <div class="actions"><button class="btn pri sm" type="submit">Salvar</button><button class="btn sm" type="button" id="peC">Cancelar</button></div></form>`;
+  const $=id=>document.getElementById(id);
+  const ler = () => { box.querySelectorAll("[data-per]").forEach(r=>{ const i=+r.dataset.per; pers[i]={alvo:r.querySelector("[data-pa]").value, inicio:r.querySelector("[data-pi]").value||null, fim:r.querySelector("[data-pf]").value||null}; }); };
+  const draw = () => { $("pePers").innerHTML = pers.length ? pers.map(linhaP).join("") : `<p class="dim" style="font-size:12px;margin:4px 0">Sem períodos em projeto: custo de estrutura o tempo todo.</p>`;
+    box.querySelectorAll("[data-prm]").forEach(b=>b.onclick=()=>{ ler(); pers.splice(+b.dataset.prm,1); draw(); }); };
+  draw();
+  const ad=$("peAdd"); if(ad) ad.onclick=()=>{ ler(); pers.push({alvo:prjs[0].id, inicio:null, fim:null}); draw(); };
+  $("peP").focus(); $("peC").onclick=()=>{ box.innerHTML=""; };
+  $("pfEqForm").onsubmit=ev=>{ ev.preventDefault(); ler();
+    const periodos = pers.filter(p=>p.alvo);
+    const d={pessoa:$("peP").value.trim(), funcao:$("peF").value.trim(), rubrica:$("peR").value, conta:$("peC2").value||null, mensal:parseBR($("peM").value)||0,
+      inicio:$("peI").value||null, fim:$("peE").value||null, estimado:$("peS").checked, periodos, alvo:(periodos[0]||{}).alvo||"estrutura", atualizadoEm:Date.now(), atualizadoPor:LIVE.me}; if(!d.pessoa) return; box.innerHTML="";
     if (e.id) write(()=>LIVE.db.doc("equipe/"+e.id).set({...e, ...d}), "Pessoa salva."); else write(()=>LIVE.db.collection("equipe").add({...d, criadoEm:Date.now(), criadoPor:LIVE.me}), "Pessoa adicionada."); };
 }
+const eqToggle = () => pfSaveDoc({expurgarProjetos: !eqExpurga()}, eqExpurga() ? "Expurgo desligado: orçamento com custo integral do time." : "Expurgo ligado: meses em projeto fora do orçamento.");
 function bindPortfolio(){
   const main=document.getElementById("main"), $=id=>document.getElementById(id);
   const as=$("pfAno"); if(as) as.onchange=()=>{ ui6.pfAno=+as.value; store.set("pfAno",ui6.pfAno); rerenderKeep(); };
@@ -309,6 +335,7 @@ function bindPortfolio(){
   main.querySelectorAll("[data-pfad]").forEach(b=>b.onclick=()=>{ const i=+b.dataset.pfad; if(b.dataset.c!=="1"){ b.dataset.c="1"; b.textContent="confirmar exclusão"; setTimeout(()=>{ b.dataset.c=""; b.textContent="excluir"; },4000); return; }
     const L=((LIVE.pfDoc||{}).acoes||[]).filter((_,k)=>k!==i); pfSaveDoc({acoes:L}, "Ação excluída."); });
   const en=$("pfEqNova"); if(en) en.onclick=()=>pfEqForm(null);
+  const ex2=$("eqExp2"); if(ex2) ex2.onclick=()=>{ ex2.disabled=true; eqToggle(); };
   main.querySelectorAll("[data-pfee]").forEach(b=>b.onclick=()=>pfEqForm((LIVE.equipe||[]).find(e=>e.id===b.dataset.pfee)));
   main.querySelectorAll("[data-pfed]").forEach(b=>b.onclick=()=>{ const id=b.dataset.pfed; if(b.dataset.c!=="1"){ b.dataset.c="1"; b.textContent="confirmar exclusão"; setTimeout(()=>{ b.dataset.c=""; b.textContent="excluir"; },4000); return; }
     write(()=>LIVE.db.doc("equipe/"+id).delete(), "Pessoa removida."); });

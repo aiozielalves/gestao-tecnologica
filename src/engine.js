@@ -31,22 +31,43 @@ const ymKey = (ano,m) => ano+"-"+pad2(m);
 const r2 = v => Math.round((+v||0)*100)/100;
 const zeros = () => Array(12).fill(0);
 const METODOS = [["media","Média da janela"],["sazonal","Mesmo mês do ano anterior"],["ultimo","Último mês realizado"],["pct","% da receita"],["fixo","Valor fixo mensal"],["equipe","Equipe (automático)"],["zero","Zerado"]];
-/* Equipe → Planejamento: custo fixo (estrutura, despesa fixa e equipe própria A2) entra automático na conta de cada pessoa */
+/* Equipe → Planejamento: todo o time entra no orçamento pela conta de cada pessoa (custo integral).
+   Cada pessoa tem um período total e períodos em projeto; com "expurgar" ligado, os meses cobertos por projeto saem do orçamento. */
 const EQ_FIXAS = ["Despesa fixa","A2 · Equipe"];
-const eqFixo = e => !!e && (e.alvo==="estrutura" || EQ_FIXAS.includes(e.rubrica));
+const eqYm = d => d ? (+d.slice(0,4))*12 + (+d.slice(5,7)-1) : null;
+function eqPeriodos(e){
+  if (Array.isArray(e.periodos)) return e.periodos.filter(p=>p && p.alvo && p.alvo!=="estrutura");
+  return e.alvo && e.alvo!=="estrutura" ? [{alvo:e.alvo, inicio:e.inicio||null, fim:e.fim||null}] : [];
+}
+const eqFixo = e => !!e && !eqPeriodos(e).length;   // nunca coberto por projeto
+const eqExpurga = () => (LIVE.pfDoc||{}).expurgarProjetos !== false;
+const eqContasOpc = () => B.contas.filter(c=>["fixa","cmv"].includes(grupoPapel(c.g)));
 function eqContaPadrao(e){
   if (e.conta && CONTA[e.conta]) return e.conta;
   const fx = B.contas.filter(c=>grupoPapel(c.g)==="fixa");
   const dir = /\b(ceo|cto|cfo|coo|diretor|diretora|s[oó]cio|s[oó]cia|presidente)\b/i.test(e.funcao||"") ? fx.find(c=>/pr[oó][\s-]?labore/i.test(c.n)) : null;
-  return (dir || fx.find(c=>/sal[aá]rio/i.test(c.n)) || fx[0] || {}).id || null;
+  const bol = /bolsa/i.test((e.rubrica||"")+" "+(e.funcao||"")) ? fx.find(c=>/bolsa/i.test(c.n)) : null;
+  return (dir || bol || fx.find(c=>/sal[aá]rio/i.test(c.n)) || fx[0] || {}).id || null;
 }
-function eqPlanAno(ano){
+/* 12 meses do ano: null fora do período da pessoa; senão {v, alvo} (alvo = projeto que cobre o mês ou "estrutura") */
+function eqMeses(e, ano){
+  const a=eqYm(e.inicio), b=eqYm(e.fim), ps=eqPeriodos(e);
+  return Array.from({length:12},(_,i)=>{ const k=ano*12+i; if (!((a==null||k>=a) && (b==null||k<=b))) return null;
+    const p=ps.find(p=>{ const x=eqYm(p.inicio||e.inicio), y=eqYm(p.fim||e.fim); return (x==null||k>=x) && (y==null||k<=y); });
+    return {v:+e.mensal||0, alvo:p?p.alvo:"estrutura"}; });
+}
+function eqPlanAno(ano, exp=eqExpurga()){
   const out = {};
-  for (const e of (LIVE.equipe||[])){ if (!eqFixo(e)) continue; const id=eqContaPadrao(e); if (!id) continue;
-    const a=e.inicio?(+e.inicio.slice(0,4))*12+(+e.inicio.slice(5,7)-1):null, b=e.fim?(+e.fim.slice(0,4))*12+(+e.fim.slice(5,7)-1):null, v=(out[id] ||= zeros());
-    for (let i=0;i<12;i++){ const k=ano*12+i; if ((a==null||k>=a) && (b==null||k<=b)) v[i] += +e.mensal||0; } }
+  for (const e of (LIVE.equipe||[])){ const id=eqContaPadrao(e); if (!id) continue; const ms=eqMeses(e,ano), v=(out[id] ||= zeros());
+    ms.forEach((m,i)=>{ if (m && !(exp && m.alvo!=="estrutura")) v[i] += m.v; }); }
   for (const id of Object.keys(out)) if (!out[id].some(Boolean)) delete out[id];
   return out;
+}
+function eqResumoAno(ano){
+  const integral=zeros(), coberto=zeros();
+  for (const e of (LIVE.equipe||[])) eqMeses(e,ano).forEach((m,i)=>{ if(!m) return; integral[i]+=m.v; if(m.alvo!=="estrutura") coberto[i]+=m.v; });
+  const exp=eqExpurga(), it=integral.reduce((s,x)=>s+x,0), ct=coberto.reduce((s,x)=>s+x,0);
+  return {integral, coberto, exp, it, ct, lancado: exp ? it-ct : it};
 }
 const grupoPapel = g => ((CFG.estrutura.grupos.find(x=>x.id===g))||{}).papel;
 const recOperacionais = () => { const ids = CANAIS.map(c=>c.receita); return ids.length ? ids : B.contas.filter(c=>grupoPapel(c.g)==="receita" && !c.naoOperacional).map(c=>c.id); };
@@ -89,7 +110,7 @@ function baseWindow(ano, n){
 }
 const _planCache = {};
 function planYear(ano){
-  const key = ano+"|"+(LIVE.planVer||0)+"|"+(LIVE.lancVer||0)+"|"+(LIVE.cfgVer||0)+"|"+(LIVE.eqVer||0);
+  const key = ano+"|"+(LIVE.planVer||0)+"|"+(LIVE.lancVer||0)+"|"+(LIVE.cfgVer||0)+"|"+(LIVE.eqVer||0)+"|"+eqExpurga();
   if (_planCache[key]) return _planCache[key];
   const P=planCfg(ano), n=+P.janela||6, W=baseWindow(ano,n);
   const orcBase = LIVE.hist[ano] && LIVE.hist[ano].orc;
