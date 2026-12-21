@@ -2,26 +2,25 @@
 const slugId = s => String(s).normalize("NFKD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"").slice(0,28) || "x";
 const BASE_GRUPOS = {
   imp:["Impostos","imposto",["Simples Nacional / impostos sobre vendas"]],
-  pes:["Pessoal e encargos","fixa",["Salários","INSS","FGTS","Vale-alimentação","Vale-transporte","Férias e 13º salário","Rescisões","Plano de saúde","Diaristas / mão de obra eventual"]],
-  mkt:["Marketing e vendas","fixa",["Marketing e publicidade","Comissões de vendas"]],
+  pes:["Pessoal e encargos","fixa",["Salários (equipe administrativa e comercial)","INSS","FGTS","Vale-alimentação","Vale-transporte","Férias e 13º salário","Rescisões","Plano de saúde","Treinamentos e certificações"]],
+  mkt:["Marketing e vendas","fixa",["Marketing e publicidade","Comissões de vendas","Eventos e prospecção"]],
   con:["Ocupação e estrutura","fixa",["Aluguel","Energia elétrica","Água e saneamento","Telefonia e internet","Limpeza e manutenção","IPTU e taxas"]],
-  ser:["Serviços de terceiros e sistemas","fixa",["Contabilidade","Assessoria e consultoria","Jurídico","Sistemas e softwares"]],
+  ser:["Serviços de terceiros e sistemas","fixa",["Contabilidade","Assessoria e consultoria","Jurídico","Ferramentas e softwares internos","Hospedagem e infraestrutura interna"]],
   fin:["Despesas financeiras","financeira",["Juros e empréstimos","Tarifas bancárias","Tarifas de cartão"]],
   inv:["Investimentos e imobilizados","fixa",["Máquinas e equipamentos","Móveis e utensílios","Obras e reformas"]],
   dir:["Despesas com diretoria","fixa",["Pró-labore"]],
   out:["Outras despesas","fixa",["Despesas diversas","Despesas a identificar"]]
 };
 const MODELOS = {
-  alimentacao:{nome:"Alimentação e delivery", cmv:["Custo das mercadorias vendidas",["Insumos e ingredientes","Bebidas para revenda","Embalagens"]], extra:{tra:["Transporte e logística","fixa",["Entregadores","Fretes","Transporte urbano (táxi, aplicativo)"]]}, ficha:true},
-  comercio:{nome:"Comércio e varejo", cmv:["Custo das mercadorias vendidas",["Mercadorias para revenda","Fretes sobre compras","Embalagens"]], extra:{tra:["Logística","fixa",["Fretes de entrega","Combustível"]]}},
-  servicos:{nome:"Serviços", cmv:["Custo dos serviços prestados",["Prestadores terceirizados","Materiais aplicados"]], extra:{}},
-  industria:{nome:"Indústria", cmv:["Custo de produção",["Matéria-prima","Mão de obra direta","Energia de produção","Manutenção industrial"]], extra:{tra:["Logística","fixa",["Fretes de entrega"]]}}
+  tecnologia:{nome:"Serviços de tecnologia e projetos", cmv:["Custo dos serviços prestados",["Equipe alocada em projetos","Prestadores e freelancers","Licenças e infraestrutura dos projetos","Viagens e deslocamentos de projetos"]], extra:{}, canais:["Projetos","Serviços recorrentes"]},
+  servicos:{nome:"Serviços (genérico)", cmv:["Custo dos serviços prestados",["Prestadores terceirizados","Materiais aplicados"]], extra:{}, canais:["Serviços"]},
+  comercio:{nome:"Comércio e revenda", cmv:["Custo das mercadorias vendidas",["Mercadorias para revenda","Fretes sobre compras"]], extra:{}, canais:["Vendas"]}
 };
 function montarEstrutura(modelo, canais, comFicha){
-  const M_=MODELOS[modelo]||MODELOS.servicos, grupos=[], contas=[];
+  const M_=MODELOS[modelo]||MODELOS.tecnologia, grupos=[], contas=[];
   const addG=(id,nome,papel,lista)=>{ grupos.push({id,nome,papel}); lista.forEach(n=>contas.push({id:id+"_"+slugId(n),g:id,n})); };
   grupos.push({id:"rec",nome:"Receitas",papel:"receita"});
-  const chs = canais.length ? canais : ["Vendas"];
+  const chs = canais.length ? canais : (M_.canais||["Vendas"]);
   const CH = chs.map(nome=>{ const s=slugId(nome); contas.push({id:"rec_"+s,g:"rec",n:"Receita "+nome}); return {id:s,nome,receita:"rec_"+s,deducoes:[]}; });
   contas.push({id:"rec_outras",g:"rec",n:"Outras receitas",naoOperacional:true});
   addG("cmv",M_.cmv[0],"cmv",M_.cmv[1]);
@@ -31,33 +30,32 @@ function montarEstrutura(modelo, canais, comFicha){
   for (const [k,v] of Object.entries(M_.extra)) addG(k,...v);
   for (const k of ["pes","mkt","con","ser","fin","inv","dir","out"]) addG(k,...BASE_GRUPOS[k]);
   return {grupos, contas, canais:CH, cmvFicha:ficha, conectores:{contaAzul:true, saipos:!!comFicha}, checklist:[
-    {nome:"Receitas do mês", desc:"Relatórios de faturamento de cada canal (PDF, imagem ou planilha)", tipos:["Receita"]},
+    {nome:"Receitas do mês", desc:"Notas fiscais de serviço ou relatório de faturamento de cada linha de receita (PDF, imagem ou planilha)", tipos:["Receita"]},
     ...(comFicha?[{nome:"Itens vendidos", desc:"XLSX do Saipos → CMV por ficha técnica", tipos:["Itens vendidos Saipos"]}]:[]),
     {nome:"Despesas", desc:"CSV do Conta Azul ou comprovantes (Pix, boletos, guias, NFs)", tipos:["Fluxo de caixa Conta Azul","Comprovante de despesa","Planilha de auditoria de despesas"]}]};
 }
-const REGRAS_PADRAO = `Despesas: classifique pelo que foi pago. Compras de mercadoria/insumos/embalagens -> conta de CMV correspondente. Impostos sobre vendas (Simples/DAS) -> Impostos. Folha, encargos e benefícios -> Pessoal e encargos. Aluguel, energia, água, internet, limpeza -> Ocupação e estrutura. Contabilidade, consultoria, jurídico, softwares -> Serviços de terceiros e sistemas. Juros, parcelas de empréstimo e tarifas -> Despesas financeiras. Pró-labore -> Despesas com diretoria. Sem certeza: "Despesas a identificar" com confiança baixa.
-Receitas: relatório de faturamento de um canal vira um lançamento na conta "Receita <canal>" com o valor bruto das vendas do mês; taxas e comissões do canal vão para a conta de dedução do canal, se existir.`;
+const REGRAS_PADRAO = `Despesas: classifique pelo que foi pago. Custos diretos dos projetos e serviços (prestadores, freelancers, licenças e cloud usados para clientes, viagens de projeto) -> Custo dos serviços prestados. Impostos sobre vendas (Simples/DAS) -> Impostos. Folha, encargos e benefícios -> Pessoal e encargos. Aluguel, energia, água, internet, limpeza -> Ocupação e estrutura. Contabilidade, consultoria, jurídico, softwares -> Serviços de terceiros e sistemas. Juros, parcelas de empréstimo e tarifas -> Despesas financeiras. Pró-labore -> Despesas com diretoria. Sem certeza: "Despesas a identificar" com confiança baixa.
+Receitas: nota fiscal de serviço ou relatório de faturamento vira um lançamento na conta "Receita <linha>" (Projetos, Serviços recorrentes...) com o valor bruto do mês; impostos retidos e comissões vão para a conta de dedução da linha, se existir.`;
 
 /* ---------- cadastro inicial ---------- */
-V.inicio = () => head("Cadastrar empresa", "Este espaço ainda não tem empresa. Preencha o básico: dá para ajustar centros de custo, contas, canais e regras depois, em Administração.") +
+V.inicio = () => head("Cadastrar empresa", "Este espaço ainda não tem empresa. Preencha o básico: dá para ajustar centros de custo, contas, linhas de receita e regras depois, em Administração.") +
   `${liveBanner()}<form class="panel" id="setupForm" autocomplete="off"><div class="form">
-    <label class="full">Nome da empresa<input id="sfNome" required maxlength="80" placeholder="Ex.: Pizzaria Bella"></label>
-    <label>Segmento<input id="sfSeg" maxlength="80" placeholder="Ex.: pizzaria delivery"></label>
+    <label class="full">Nome da empresa<input id="sfNome" required maxlength="80" placeholder="Ex.: Alfa Tecnologia"></label>
+    <label>Segmento<input id="sfSeg" maxlength="80" placeholder="Ex.: desenvolvimento de software e suporte"></label>
     <label>Primeiro ano acompanhado<input id="sfAno" type="number" min="2015" max="2100" value="${new Date().getFullYear()}"></label>
     <label class="full">Modelo de estrutura (centros de custo e contas)<select id="sfMod">${Object.entries(MODELOS).map(([k,m])=>`<option value="${k}">${esc(m.nome)}</option>`).join("")}</select></label>
-    <label class="full">Canais de venda (um por linha)<textarea id="sfCan" placeholder="Balcão\niFood\nSite próprio"></textarea></label>
+    <label class="full">Linhas de receita (uma por linha)<textarea id="sfCan">Projetos\nServiços recorrentes</textarea></label>
     <label class="full">Código de estrutura do console do administrador (opcional)<textarea id="sfCod" placeholder="Cole aqui o código gerado no console. Se preenchido, substitui o modelo e os canais acima."></textarea></label>
-    <label class="full chk"><input type="checkbox" id="sfFicha"><span>CMV por ficha técnica (itens vendidos no Saipos × custo de cada produto)</span></label>
   </div><div class="actions"><button class="btn pri" type="submit" ${readOnly()||!LIVE.db?"disabled":""}>Criar empresa</button><span id="liveStatus" class="status" role="status"></span></div></form>
   <section class="panel"><h2>Prévia da estrutura</h2><div id="sfPrev"></div></section>`;
 function bindInicio(){
-  const prev=()=>{ const e=montarEstrutura(document.getElementById("sfMod").value, canaisDoForm(), document.getElementById("sfFicha").checked);
+  const prev=()=>{ const e=montarEstrutura(document.getElementById("sfMod").value, canaisDoForm(), false);
     document.getElementById("sfPrev").innerHTML=`<div class="tw"><table><thead><tr><th>Centro de custo</th><th style="text-align:left">Papel no DRE</th><th style="text-align:left">Contas</th></tr></thead><tbody>${e.grupos.map(g=>`<tr><td>${esc(g.nome)}</td><td style="text-align:left" class="dim">${esc((PAPEIS.find(p=>p[0]===g.papel)||[])[1])}</td><td class="wrap">${e.contas.filter(c=>c.g===g.id).map(c=>esc(c.n)).join(" · ")}</td></tr>`).join("")}</tbody></table></div>`; };
-  ["sfMod","sfCan","sfFicha"].forEach(id=>document.getElementById(id).oninput=prev);
-  document.getElementById("sfCod").oninput=()=>{ const c=lerCodigo(document.getElementById("sfCod").value); if (c&&c.empresa){ if(c.empresa.nome&&!document.getElementById("sfNome").value) document.getElementById("sfNome").value=c.empresa.nome; if(c.empresa.segmento&&!document.getElementById("sfSeg").value) document.getElementById("sfSeg").value=c.empresa.segmento; } if (c){ const e=c.estrutura; document.getElementById("sfPrev").innerHTML=`<p class="note">Estrutura do código: ${e.grupos.length} centros de custo, ${e.contas.length} contas, ${(e.canais||[]).length} canais.</p>`; } else prev(); }; document.getElementById("sfFicha").onchange=prev; prev();
+  ["sfMod","sfCan"].forEach(id=>document.getElementById(id).oninput=prev);
+  document.getElementById("sfCod").oninput=()=>{ const c=lerCodigo(document.getElementById("sfCod").value); if (c&&c.empresa){ if(c.empresa.nome&&!document.getElementById("sfNome").value) document.getElementById("sfNome").value=c.empresa.nome; if(c.empresa.segmento&&!document.getElementById("sfSeg").value) document.getElementById("sfSeg").value=c.empresa.segmento; } if (c){ const e=c.estrutura; document.getElementById("sfPrev").innerHTML=`<p class="note">Estrutura do código: ${e.grupos.length} centros de custo, ${e.contas.length} contas, ${(e.canais||[]).length} linhas de receita.</p>`; } else prev(); }; prev();
   document.getElementById("setupForm").onsubmit=async e=>{ e.preventDefault();
     const nome=document.getElementById("sfNome").value.trim(); if(!nome) return;
-    let est=montarEstrutura(document.getElementById("sfMod").value, canaisDoForm(), document.getElementById("sfFicha").checked);
+    let est=montarEstrutura(document.getElementById("sfMod").value, canaisDoForm(), false);
     const cod=lerCodigo(document.getElementById("sfCod").value); if (cod===false){ setStatus("O código de estrutura não é válido. Copie de novo no console.", true); return; } if (cod) est=cod.estrutura;
     lastLocalWrite=Date.now();
     await write(async()=>{ await LIVE.db.doc("config/estrutura").set(est); await LIVE.db.doc("config/regras").set({texto:REGRAS_PADRAO}); await LIVE.db.doc("config/mapCA").set({map:{}}); await LIVE.db.doc("config/fichas").set({custos:{}});
@@ -96,11 +94,11 @@ V.config = () => {
       ${ro?"":`<div class="actions"><input class="inl" data-cnova="${g.id}" placeholder="Nova conta em ${esc(g.nome)}" style="width:260px"><button class="btn sm" data-cadd="${g.id}">Adicionar conta</button></div>`}</div>`).join("")}
     ${ro?"":`<div class="actions" style="border-top:1px solid var(--line);padding-top:12px"><input class="inl" id="gNovo" placeholder="Novo centro de custo" style="width:240px">${sel("gpnovo","x","fixa",PAPEIS)}<button class="btn sm" id="gAdd">Adicionar centro de custo</button></div>`}
   </section>
-  <section class="panel"><h2>Canais de venda <small>cada canal tem sua conta de receita, deduções (taxas, comissões) e CMV</small></h2>
-    <div class="tw"><table><thead><tr><th>Canal</th><th style="text-align:left">Conta de receita</th><th style="text-align:left">Deduções do canal</th><th style="text-align:left">CMV do canal</th></tr></thead><tbody>
+  <section class="panel"><h2>Linhas de receita <small>cada linha tem sua conta de receita, deduções (impostos retidos, comissões) e custo direto</small></h2>
+    <div class="tw"><table><thead><tr><th>Linha</th><th style="text-align:left">Conta de receita</th><th style="text-align:left">Deduções da linha</th><th style="text-align:left">Custo direto da linha</th></tr></thead><tbody>
     ${(E.canais||[]).map((ch,i)=>`<tr><td>${ro?esc(ch.nome):`<input class="inl" data-chnome="${i}" value="${esc(ch.nome)}" style="width:150px">`}</td><td style="text-align:left">${esc(contaNome(ch.receita))}</td><td style="text-align:left">${ro?(ch.deducoes||[]).map(contaNome).map(esc).join(", "):`<select multiple size="3" class="inl" data-chded="${i}" style="min-width:220px">${B.contas.filter(c=>grupoPapel(c.g)!=="receita").map(c=>`<option value="${c.id}" ${(ch.deducoes||[]).includes(c.id)?"selected":""}>${esc(c.n)}</option>`).join("")}</select>`}</td><td style="text-align:left">${sel("chcmv",i,ch.cmv||"",contaOpts)}</td></tr>`).join("")}
     </tbody></table></div>
-    ${ro?"":`<div class="actions"><input class="inl" id="chNovo" placeholder="Novo canal (ex.: Site próprio)" style="width:240px"><button class="btn sm" id="chAdd">Adicionar canal</button></div>`}
+    ${ro?"":`<div class="actions"><input class="inl" id="chNovo" placeholder="Nova linha (ex.: Consultoria)" style="width:240px"><button class="btn sm" id="chAdd">Adicionar linha</button></div>`}
   </section>
   <section class="panel"><h2>Código da estrutura <small>para copiar a estrutura desta empresa para outra, ou para o console do administrador</small></h2>
     <div class="actions"><button class="btn" id="cfCopiar">Copiar código da estrutura</button>${ro?"":`<button class="btn" id="cfColarAbrir">Substituir estrutura por um código…</button>`}</div>
@@ -147,7 +145,7 @@ function bindConfig(){
 }
 
 /* ---------- usuários e acessos (Supabase) ---------- */
-const MODULOS_NOMES = [["relatorio","Painel de gestão"],["dre","DRE"],["balanco","Balanço"],["comercial","Painel comercial"],["canais","Canais de venda"],["orcamento","Planejamento"],["realizacao","Realização"],["produtos","Cardápio & preços"],["cmv","CMV"],["caixa","Fluxo de caixa"],["pendencias","Pendências e fechamento"]];
+const MODULOS_NOMES = [["relatorio","Painel de gestão"],["dre","DRE"],["balanco","Balanço"],["comercial","Painel comercial"],["canais","Linhas de receita"],["projetos","Projetos"],["orcamento","Planejamento"],["realizacao","Realização"],["caixa","Fluxo de caixa"],["pendencias","Pendências e fechamento"]];
 const ACESSO = {membros:null, convites:null};
 function acessosHTML(ro){
   if (!window.GNS) return "";

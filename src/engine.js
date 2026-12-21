@@ -1,6 +1,6 @@
 /* ================= Estrutura da empresa (vem da base de cada empresa) e motor de cálculo ================= */
 const PAPEIS = [["receita","Receita"],["imposto","Impostos sobre vendas"],["cmv","Custo da mercadoria / serviço"],["fixa","Despesa operacional"],["financeira","Despesa financeira"]];
-const PAPEL_DRE = {receita:"RECEITA BRUTA", imposto:"(-) Impostos", cmv:"(-) Custo da Mercadoria Vendida (CMV)", financeira:"(-) Despesas Financeiras"};
+const PAPEL_DRE = {receita:"RECEITA BRUTA", imposto:"(-) Impostos", cmv:"(-) Custo dos Serviços Prestados (CSP)", financeira:"(-) Despesas Financeiras"};
 const CORES = ["var(--c1)","var(--c2)","var(--c3)","var(--c4)","var(--c5)"];
 let CFG = null;                 // {empresa, estrutura, regras, mapCA, fichas}
 let B = {contas:[], ca:{}, cost:{}};
@@ -58,7 +58,8 @@ function realYear(ano){
   }
   const ops = recOperacionais();
   const closed = zeros().map((_,i)=>ops.reduce((t,id)=>t+(R[id]?R[id][i]:0),0)>0);
-  return (_realCache[key] = {R, imp, closed, compras: acc.compras||Array(12).fill(null)});
+  const parcial = zeros().map((_,i)=>!closed[i] && B.contas.some(c=>R[c.id]&&R[c.id][i]));
+  return (_realCache[key] = {R, imp, closed, parcial, compras: acc.compras||Array(12).fill(null)});
 }
 
 /* Orçado: orçamento importado da planilha (se houver) ou projeção pelo histórico; depois método por conta, ajuste % e valores manuais */
@@ -114,7 +115,7 @@ function dreFrom(M_){
   const rb=papelSum(M_,"receita"), imp=papelSum(M_,"imposto"), rl=add(rb,neg(imp)), cmv=papelSum(M_,"cmv"), lb=add(rl,neg(cmv));
   const fixG=CFG.estrutura.grupos.filter(g=>g.papel==="fixa"); const fx=fixG.map(g=>grpSum(M_,g.id)); const df=fx.length?add(...fx):zeros(); const lo=add(lb,neg(df)); const fin=papelSum(M_,"financeira"); const ll=add(lo,neg(fin));
   const L=(l,v,rev,extra={})=>({l,v:v.map(r2),rev,...extra});
-  return [L("RECEITA BRUTA",rb,true),L("(-) Impostos",imp,false),L("RECEITA LÍQUIDA",rl,true),L("(-) Custo da Mercadoria Vendida (CMV)",cmv,false),L("LUCRO BRUTO",lb,true),{l:"Margem de Contribuição %",v:div(lb,rb),rev:true},L("(-) DESPESAS FIXAS",df,false),
+  return [L("RECEITA BRUTA",rb,true),L("(-) Impostos",imp,false),L("RECEITA LÍQUIDA",rl,true),L("(-) Custo dos Serviços Prestados (CSP)",cmv,false),L("LUCRO BRUTO",lb,true),{l:"Margem de Contribuição %",v:div(lb,rb),rev:true},L("(-) DESPESAS FIXAS",df,false),
     ...fixG.map((g,i)=>L(G2DRE[g.id],fx[i],false,{g:g.id})),
     L("(=) LUCRO OPERACIONAL",lo,true),{l:"Margem Operacional %",v:div(lo,rb),rev:true},L("(-) Despesas Financeiras",fin,false),L("(=) LUCRO ANTES DO IMPOSTO DE RENDA",ll,true),L("(=) LUCRO LÍQUIDO",ll,true)];
 }
@@ -123,6 +124,6 @@ function canalFrom(M_){
   return CANAIS.map(ch=>{
     const r=M_[ch.receita]||z, ded=(ch.deducoes||[]).filter(id=>M_[id]), cmv=ch.cmv&&M_[ch.cmv]?M_[ch.cmv]:z;
     const rl=r.map((x,i)=>x-ded.reduce((t,id)=>t+M_[id][i],0)), lb=rl.map((x,i)=>x-cmv[i]);
-    return {ch, linhas:[L("RECEITA BRUTA",r,true),...ded.map(id=>L("(-) "+contaNome(id),M_[id],false)),L("RECEITA LIQUIDA",rl,true),L("(-) Custo da Mercadoria Vendida (CMV)",cmv,false),L("LUCRO BRUTO",lb,true),{l:"Margem de Contribuição %",v:lb.map((x,i)=>r[i]?x/r[i]:0),rev:true}]};
+    return {ch, linhas:[L("RECEITA BRUTA",r,true),...ded.map(id=>L("(-) "+contaNome(id),M_[id],false)),L("RECEITA LIQUIDA",rl,true),L("(-) Custo dos Serviços Prestados (CSP)",cmv,false),L("LUCRO BRUTO",lb,true),{l:"Margem de Contribuição %",v:lb.map((x,i)=>r[i]?x/r[i]:0),rev:true}]};
   });
 }

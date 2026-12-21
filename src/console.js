@@ -44,9 +44,9 @@ function editorEstrutura(est, pfx){
     <div class="tw"><table><tbody>${est.contas.map((c,ci)=>c.g!==g.id?"":`<tr><td><input class="inl" data-${pfx}cn="${ci}" value="${esc(c.n)}" style="width:min(320px,55vw)"></td><td style="text-align:left"><input class="inl num" data-${pfx}cc="${ci}" value="${esc(c.cod??"")}" placeholder="código" style="width:76px"></td><td><button class="btn sm dan" data-${pfx}cx="${ci}">Remover</button></td></tr>`).join("")}</tbody></table></div>
     <div class="actions"><input class="inl" data-${pfx}cnova="${gi}" placeholder="Nova conta" style="width:240px"><button class="btn sm" data-${pfx}cadd="${gi}">Adicionar conta</button></div></div>`).join("")}
    <div class="actions" style="border-top:1px solid var(--line);padding-top:12px"><input class="inl" id="${pfx}gNovo" placeholder="Novo centro de custo" style="width:220px"><select class="inl" id="${pfx}gPapel">${PAPEIS.map(([v,t])=>`<option value="${v}" ${v==="fixa"?"selected":""}>${t}</option>`).join("")}</select><button class="btn sm" id="${pfx}gAdd">Adicionar centro de custo</button></div>
-   <h3 style="margin:14px 0 4px;font-size:14px">Canais de venda</h3>
-   <div class="tw"><table><tbody>${(est.canais||[]).map((ch,i)=>`<tr><td>${esc(ch.nome)}</td><td style="text-align:left" class="dim">receita: ${esc((est.contas.find(c=>c.id===ch.receita)||{}).n||"—")}${ch.cmv?` · CMV: ${esc((est.contas.find(c=>c.id===ch.cmv)||{}).n||"")}`:""}</td><td><button class="btn sm dan" data-${pfx}chx="${i}">Remover</button></td></tr>`).join("")||`<tr><td class="dim">Sem canais.</td></tr>`}</tbody></table></div>
-   <div class="actions"><input class="inl" id="${pfx}chNovo" placeholder="Novo canal" style="width:200px"><button class="btn sm" id="${pfx}chAdd">Adicionar canal</button><label class="chk"><input type="checkbox" id="${pfx}ficha" ${est.cmvFicha&&est.cmvFicha.ativo?"checked":""}> CMV por ficha técnica (Saipos)</label></div>`;
+   <h3 style="margin:14px 0 4px;font-size:14px">Linhas de receita</h3>
+   <div class="tw"><table><tbody>${(est.canais||[]).map((ch,i)=>`<tr><td>${esc(ch.nome)}</td><td style="text-align:left" class="dim">receita: ${esc((est.contas.find(c=>c.id===ch.receita)||{}).n||"—")}${ch.cmv?` · custo direto: ${esc((est.contas.find(c=>c.id===ch.cmv)||{}).n||"")}`:""}</td><td><button class="btn sm dan" data-${pfx}chx="${i}">Remover</button></td></tr>`).join("")||`<tr><td class="dim">Sem canais.</td></tr>`}</tbody></table></div>
+   <div class="actions"><input class="inl" id="${pfx}chNovo" placeholder="Nova linha de receita" style="width:200px"><button class="btn sm" id="${pfx}chAdd">Adicionar linha</button></div>`;
 }
 function bindEditor(est, pfx, salvar){
   const m=document.getElementById("main"), q=s=>m.querySelectorAll(s), $=id=>document.getElementById(id);
@@ -118,8 +118,7 @@ V.novo = () => head("Novo cliente", "Cadastre a empresa e monte a estrutura de c
   `<form class="panel" id="nForm" autocomplete="off"><div class="form">
     <label>Nome da empresa<input id="nNome" required maxlength="80"></label><label>Segmento<input id="nSeg" maxlength="80"></label>
     <label class="full">Modelo de estrutura<select id="nMod">${todosModelos().map(m=>`<option value="${esc(m.id)}">${esc(m.nome)}${m.base?"":" (seu modelo)"}</option>`).join("")}</select></label>
-    <label class="full">Canais de venda (um por linha)<textarea id="nCan" placeholder="Balcão\niFood"></textarea></label>
-    <label class="full chk"><input type="checkbox" id="nFicha"><span>CMV por ficha técnica (Saipos)</span></label>
+    <label class="full">Linhas de receita (uma por linha)<textarea id="nCan">Projetos\nServiços recorrentes</textarea></label>
   </div><div class="actions"><button class="btn pri" type="submit">Cadastrar e montar estrutura</button><span id="liveStatus" class="status" role="status"></span></div></form>
   <section class="panel"><h2>Depois do cadastro</h2><ol class="prio">
     <li><b>Ajuste a estrutura</b><span>Em Clientes → Detalhes: renomeie contas, informe os códigos do plano de contas do sistema financeiro e os canais.</span></li>
@@ -130,7 +129,7 @@ function bindNovo(){
   const $=id=>document.getElementById(id);
   $("nForm").onsubmit=async e=>{ e.preventDefault(); const nome=$("nNome").value.trim(); if(!nome) return;
     const canais=$("nCan").value.split(/\n/).map(s=>s.trim()).filter(Boolean).slice(0,8);
-    const est=estruturaDoModelo($("nMod").value, canais, $("nFicha").checked);
+    const est=estruturaDoModelo($("nMod").value, canais, false);
     if (L.modelos[$("nMod").value] && canais.length) canais.forEach(n=>{ const s=slugId(n); if(!(est.canais||[]).some(c=>c.id===s)){ const rg=(est.grupos.find(g=>g.papel==="receita")||{}).id||"rec"; est.contas.unshift({id:"rec_"+s,g:rg,n:"Receita "+n}); (est.canais||(est.canais=[])).push({id:s,nome:n,receita:"rec_"+s,deducoes:[]}); } });
     try{ lastWrite=Date.now(); const ref=await L.db.collection("clientes").add({nome, segmento:$("nSeg").value.trim(), status:"onboarding", estrutura:est, proximo:"Ajustar a estrutura e pedir a criação do espaço", criadoEm:Date.now(), criadoPor:L.me}); L.sel=ref.id; location.hash="#clientes"; }
     catch(err){ setStatus(err&&err.code==="not_granted"?"Só administradores cadastram clientes.":"Não foi possível cadastrar.", true); }
@@ -140,7 +139,7 @@ V.modelos = () => { const ms=todosModelos(); const ed=L.edit&&L.modelos[L.edit];
   return head("Modelos de estrutura", "Estruturas-padrão de centros de custo e contas por segmento. Os modelos base vêm com a plataforma; os seus nascem da estrutura de um cliente e podem ser editados.") + banner() +
   `<div class="actions" style="justify-content:flex-end"><span id="liveStatus" class="status" role="status"></span></div>
   <section class="panel"><div class="tw"><table><thead><tr><th>Modelo</th><th style="text-align:left">Centros · contas</th><th></th></tr></thead><tbody>
-  ${ms.map(m=>{ const e=m.base?montarEstrutura(m.id,[],!!MODELOS[m.id].ficha):m.est; return `<tr><td><b>${esc(m.nome)}</b> ${m.base?`<span class="chip">base</span>`:""}</td><td style="text-align:left">${e.grupos.length} · ${e.contas.length}</td><td>${m.base?`<button class="btn sm" data-dup="${esc(m.id)}">Duplicar para editar</button>`:`<button class="btn sm" data-med="${esc(m.id)}">Editar</button> <button class="btn sm dan" data-mdel="${esc(m.id)}">Excluir</button>`}</td></tr>`; }).join("")}
+  ${ms.map(m=>{ const e=m.base?montarEstrutura(m.id,[],false):m.est; return `<tr><td><b>${esc(m.nome)}</b> ${m.base?`<span class="chip">base</span>`:""}</td><td style="text-align:left">${e.grupos.length} · ${e.contas.length}</td><td>${m.base?`<button class="btn sm" data-dup="${esc(m.id)}">Duplicar para editar</button>`:`<button class="btn sm" data-med="${esc(m.id)}">Editar</button> <button class="btn sm dan" data-mdel="${esc(m.id)}">Excluir</button>`}</td></tr>`; }).join("")}
   </tbody></table></div></section>
   ${ed?`<section class="panel" id="medit"><h2><input class="inl" id="mNome" value="${esc(ed.nome)}" style="width:300px"></h2>${editorEstrutura(ed.estrutura,"m")}</section>`:""}`; };
 function bindModelos(){
@@ -187,9 +186,9 @@ function bindEspaco(c, up){
 }
 V.metodo = () => head("Método e rotina", "O que a plataforma aplica em cada cliente: a mesma rotina simples de gestão, do arquivo do mês à decisão.") +
   `<section class="panel"><ol class="prio">
-    <li><b>Estrutura</b><span>Centros de custo com papel no DRE (receita, imposto, CMV, despesa operacional, financeira), contas com o código do sistema financeiro e canais de venda.</span></li>
+    <li><b>Estrutura</b><span>Centros de custo com papel no DRE (receita, imposto, custo dos serviços, despesa operacional, financeira), contas com o código do sistema financeiro e linhas de receita.</span></li>
     <li><b>Orçamento anual</b><span>Projeção pelo histórico (média da janela, sazonal, % da receita), calibrada conta a conta e aprovada pelo administrador.</span></li>
-    <li><b>Fechamento mensal (até o 5º dia útil)</b><span>Arquivos do mês em Realização: faturamento dos canais, Conta Azul, Saipos e comprovantes. A IA classifica, a equipe confere e grava.</span></li>
+    <li><b>Fechamento mensal (até o 5º dia útil)</b><span>Arquivos do mês em Realização: notas fiscais de serviço, Conta Azul e comprovantes. A IA classifica, a equipe confere e grava.</span></li>
     <li><b>Orçado × realizado e farol</b><span>Desvios por centro de custo e conta, no mês e no acumulado; crítico vira ação.</span></li>
     <li><b>Painel de gestão</b><span>Conclusão do mês, placar de saúde, prioridades e orçado × realizado por centro de custo. Base da reunião mensal de gestão.</span></li>
     <li><b>Governança</b><span>Pendências e plano de ação com dono, prazo e ganho estimado, revistos a cada reunião.</span></li></ol></section>
