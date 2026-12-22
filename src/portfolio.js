@@ -16,7 +16,7 @@ const PF_DEC = [
   {min:70, t:"Aprovar", k:"fav", d:"Seguir com o projeto e acompanhar prazo e itens (N)."},
   {min:55, t:"Ajustar", k:"ate", d:"Renegociar itens (N) antes de assinar, começando por E2 e A2."},
   {min:-1, t:"Não aprovar", k:"cri", d:"O projeto não se paga ou não deixa nada para a empresa."}];
-const PF_FONTES = ["Contrato","EMBRAPII","MOVER","PROCEL","Lei de Informática","ANEEL","ANP","INOVAR PE","FINEP","FACEPE","CNPq","BNDES","Recursos próprios","Investidores"];
+const PF_FONTES = ["Contrato","EMBRAPII","MOVER","MME · Ministério de Minas e Energia","Lei de Informática","ANEEL","ANP","INOVAR PE","FINEP","FACEPE","CNPq","BNDES","Recursos próprios","Investidores"];
 const PF_EQ_RUB = ["A1 · Bolsas","A2 · Equipe","Despesa fixa","A confirmar"];
 const PF_IND = [
   {k:"receita", t:"Receita contratada", f:"brl"},
