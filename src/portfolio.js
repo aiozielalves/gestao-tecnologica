@@ -49,6 +49,15 @@ function pfCalc(f, valor){
   return {R, exec, mexec, neg, tot, margem:mexec+neg, pct: base ? (mexec+neg)/base : null, E:Math.round(E), N:Math.round(N), nota, dec:PF_DEC[di], motivos, avaliado,
     temFin: tot>0, difValor: valor && tot ? valor-tot : 0};
 }
+/* Receita líquida: a parte do contrato que a empresa fatura para si. Ganho indireto (bolsa, bem, licença, custeio) não é receita.
+   Valor informado na ficha > contrato direto (C) = valor − execução > demais = só a rubrica Terceiros (margem + negócio). */
+function pfLiquida(f, valor, serv){
+  f=f||{}; const c=pfCalc(f,valor), lim=v=>Math.max(0,Math.min(valor||0,v));
+  if (f.recLiq!=null && f.recLiq!=="") return {v:lim(+f.recLiq), via:"valor informado"};
+  if (f.arq==="C" || (serv && !f.arq && !c.temFin)) return {v:lim((valor||0)-c.exec), via:"contrato direto"};
+  if (!c.temFin) return {v:0, via:"detalhar na viabilidade", pend:true};
+  const e=c.R.find(r=>r.k==="E"); return {v:lim(e.m+e.n), via:"rubrica Terceiros"};
+}
 const pfPill = c => c.avaliado ? `<span class="pill p-${c.dec.k==="top"?"fav":c.dec.k}" title="E ${c.E} · N ${c.N}">${c.dec.k==="top"?"★ ":""}${c.nota} · ${c.dec.t}</span>` : `<span class="pill" style="opacity:.7">sem análise</span>`;
 
 /* itens da carteira: projetos ativos + oportunidades abertas do funil */
@@ -219,6 +228,8 @@ function pfForm(col, d, boxId){
     <div class="tw"><table><thead><tr><th style="text-align:left">Rubrica</th><th>Execução<div class="dim" style="font-size:11px;font-weight:400">itens tipo 1 consumidos</div></th><th>Margem na execução<div class="dim" style="font-size:11px;font-weight:400">sobra nos itens tipo 1</div></th><th>Negócio<div class="dim" style="font-size:11px;font-weight:400">itens tipo 2 que ficam</div></th><th>Total da rubrica</th></tr></thead><tbody>
       ${PF_RUB.map(r=>{ const x=f.rub[r.k]||{}; return `<tr><td style="text-align:left">${r.k} · ${r.t}</td>${["e","m","n"].map(c=>`<td><input class="inl num" data-rb="${r.k}|${c}" value="${money(x[c])}" inputmode="decimal" style="width:120px"></td>`).join("")}<td data-rt="${r.k}"></td></tr>`; }).join("")}
       <tr class="tot"><td style="text-align:left">Total do projeto</td><td id="pfTe"></td><td id="pfTm"></td><td id="pfTn"></td><td id="pfTt"></td></tr></tbody></table></div>
+    <div class="form"><label>Receita líquida da empresa (R$)<input id="pfLiq" inputmode="decimal" value="${f.recLiq!=null&&f.recLiq!==""?nf2.format(+f.recLiq):""}"></label></div>
+    <p class="note" id="pfLiqHint"></p>
     <h3>Nota de viabilidade <small class="dim">atende: peso cheio · parcial: metade · não atende: 0 · nota = 50% E + 50% N</small></h3>
     <div class="tw"><table><thead><tr><th style="text-align:left">Rubrica</th><th style="text-align:left">Execução (E) · atende o projeto</th><th>Peso</th><th></th><th style="text-align:left">Negócio (N) · fica para a empresa</th><th>Peso</th><th></th></tr></thead><tbody>
       ${PF_RUB.map(r=>`<tr><td style="text-align:left">${r.k} · ${r.t}<div class="dim" style="font-size:11px">${esc(r.q)}</div></td><td style="text-align:left">${r.e[0]} · ${r.e[1]}</td><td>${r.e[2]}</td><td>${opt(r.e[0],f.crit[r.e[0]])}</td><td style="text-align:left">${r.n[0]} · ${r.n[1]}</td><td>${r.n[2]}</td><td>${opt(r.n[0],f.crit[r.n[0]])}</td></tr>`).join("")}
@@ -228,7 +239,7 @@ function pfForm(col, d, boxId){
     <div class="form"><label class="full">Estratégia / recomendação<input id="pfAcao" maxlength="200" value="${esc(f.acao||"")}" placeholder="Ex.: incluir E2 ou C2 além de pessoal antes de assinar"></label></div>
     <div class="actions"><button class="btn pri" type="submit">Salvar viabilidade</button><button class="btn" type="button" id="pfCanc">Cancelar</button></div></form>`;
   const $ = id => document.getElementById(id);
-  const ler = () => { const x = {arq:$("pfArq").value, fonte:$("pfFonte").value.trim(), inicio:$("pfIni").value||null, fim:$("pfFim").value||null, prazo:$("pfPrazo").checked, acao:$("pfAcao").value.trim(), rub:{}, crit:{}};
+  const ler = () => { const x = {arq:$("pfArq").value, fonte:$("pfFonte").value.trim(), inicio:$("pfIni").value||null, fim:$("pfFim").value||null, prazo:$("pfPrazo").checked, recLiq:parseBR($("pfLiq").value), acao:$("pfAcao").value.trim(), rub:{}, crit:{}};
     box.querySelectorAll("[data-rb]").forEach(i=>{ const [k,c]=i.dataset.rb.split("|"); (x.rub[k] ||= {})[c] = parseBR(i.value)||0; });
     box.querySelectorAll("[data-cr]").forEach(s=>{ if(s.value!=="") x.crit[s.dataset.cr]=+s.value; });
     return x; };
@@ -236,6 +247,8 @@ function pfForm(col, d, boxId){
     c.R.forEach(r=>{ const td=box.querySelector(`[data-rt="${r.k}"]`); if(td) td.textContent=brl(r.tot); });
     $("pfTe").textContent=brl(c.exec); $("pfTm").textContent=brl(c.mexec); $("pfTn").textContent=brl(c.neg); $("pfTt").textContent=brl(c.tot);
     const a=PF_ARQ.find(z=>z.k===x.arq); $("pfArqHint").textContent = a ? `${a.k} · ${a.t}: ${a.logica}. Negócio principal: ${a.neg}. Perfil por rubrica (bolsas, equipamentos, software, custeio, terceiros): ${a.perfil.join(", ")}. Itens tipo 2 mais fortes: ${a.fortes}.` : "";
+    const lq=pfLiquida({...x,recLiq:null}, valor, col==="servicos"||(col==="oportunidades"&&vdCalc(d).rec)); $("pfLiq").placeholder=nf2.format(lq.v);
+    $("pfLiqHint").textContent=`É o valor que vai para o Planejamento quando o contrato é fechado. Vazio usa o cálculo: ${brl(lq.v)} (${lq.via}). Bolsas, equipamentos, software e custeio são ganho indireto e ficam fora.`;
     $("pfRes").innerHTML = `<div class="grid g4">
         <div><span class="dim" style="font-size:12px">Execução (E)</span><div style="font:600 22px var(--f-mono)">${c.E}</div></div>
         <div><span class="dim" style="font-size:12px">Negócio (N)</span><div style="font:600 22px var(--f-mono)">${c.N}</div></div>

@@ -290,7 +290,7 @@ V.caixa = () => {
 
 /* ---------- Dados compartilhados (db) ---------- */
 const ST = {aberta:["Aberta","ate"], andamento:["Em andamento","med"], resolvida:["Resolvida","fav"]};
-const LIVE = {projetos:null, servicos:null, oport:null, equipe:null, eqVer:0, pfDoc:null, db:null, user:null, me:null, canWrite:null, pend:null, acoes:null, err:null, members:[], lanc:[], imps:[], saipos:{}, planos:{}, planContas:{}, maps:{}, lancVer:0, planVer:0, _pcSub:{}, hist:{}, snap:null, cfgDocs:null, cfgLoaded:false, cfgVer:0, rels:{}, isAdmin:null};
+const LIVE = {projetos:null, servicos:null, oport:null, equipe:null, eqVer:0, ctVer:0, pfDoc:null, db:null, user:null, me:null, canWrite:null, pend:null, acoes:null, err:null, members:[], lanc:[], imps:[], saipos:{}, planos:{}, planContas:{}, maps:{}, lancVer:0, planVer:0, _pcSub:{}, hist:{}, snap:null, cfgDocs:null, cfgLoaded:false, cfgVer:0, rels:{}, isAdmin:null};
 const ui = {pendFiltro: store.get("pendFiltro","ativas"), editPend:null, editAcao:null, prefill:null, confirm:null};
 /* data no fuso do usuário (toISOString é UTC: à noite já seria amanhã) */
 const ymdLocal = d => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
@@ -341,11 +341,11 @@ function updateCounts(){
   if(user){ try{ LIVE.me=await user.id(); }catch(e){} try{ LIVE.canWrite=await user.can("data.write"); }catch(e){} }
   db.collection("pendencias").onSnapshot(s=>{ clearTimeout(timer); LIVE.err=null; LIVE.pend=s.docs.map(d=>({id:d.id,...d.data()})); onLive(); }, e=>{ clearTimeout(timer); LIVE.err=e.code; onLive(); });
   const reR = (...rs) => { if (rs.includes(curRoute()) && !emForm() && !(curRoute()==="portfolio" && ui6.pfPlanoEdit)) rerenderKeep(); };
-  db.collection("projetos").onSnapshot(s=>{ LIVE.projetos=s.docs.map(d=>({id:d.id,...d.data()})); reR("projetos","vendas","portfolio","canais","servicos"); }, ()=>{ LIVE.projetos=[]; reR("projetos","portfolio","canais"); });
+  db.collection("projetos").onSnapshot(s=>{ LIVE.projetos=s.docs.map(d=>({id:d.id,...d.data()})); LIVE.ctVer++; onModel(); reR("projetos","vendas","portfolio","canais","servicos"); }, ()=>{ LIVE.projetos=[]; reR("projetos","portfolio","canais"); });
   db.collection("oportunidades").onSnapshot(s=>{ LIVE.oport=s.docs.map(d=>({id:d.id,...d.data()})); reR("vendas","portfolio"); }, ()=>{ LIVE.oport=[]; reR("vendas","portfolio"); });
   db.collection("equipe").onSnapshot(s=>{ LIVE.equipe=s.docs.map(d=>({id:d.id,...d.data()})); LIVE.eqVer++; onModel(); reR("portfolio","projetos","servicos"); }, ()=>{ LIVE.equipe=[]; });
   db.collection("portfolio").onSnapshot(s=>{ const d=s.docs.find(x=>x.id==="estrategia"); LIVE.pfDoc=d?d.data():{}; LIVE.eqVer++; onModel(); if(!ui6.pfMetaEdit) reR("portfolio"); }, ()=>{ LIVE.pfDoc={}; });
-  db.collection("servicos").onSnapshot(s=>{ LIVE.servicos=s.docs.map(d=>({id:d.id,...d.data()})); reR("servicos","portfolio","canais"); }, ()=>{ LIVE.servicos=[]; reR("servicos","portfolio","canais"); });
+  db.collection("servicos").onSnapshot(s=>{ LIVE.servicos=s.docs.map(d=>({id:d.id,...d.data()})); LIVE.ctVer++; onModel(); reR("servicos","portfolio","canais"); }, ()=>{ LIVE.servicos=[]; reR("servicos","portfolio","canais"); });
   db.collection("acoes").onSnapshot(s=>{ LIVE.acoes=s.docs.map(d=>({id:d.id,...d.data()})); onLive(); }, e=>{ LIVE.err=e.code; onLive(); });
   const docs = s => s.docs.map(d=>({id:d.id,...d.data()}));
   db.collection("lancamentos").onSnapshot(s=>{ LIVE.lanc=docs(s); LIVE.lancVer++; onModel(); }, e=>{ LIVE.err=e.code; onLive(); });
@@ -629,7 +629,7 @@ function render(){
   if(r==="servicos") bindServicos();
   if(r==="vendas") bindVendas();
   if(r==="portfolio") bindPortfolio();
-  if(r==="portfolio"||r==="canais") bindAbrir();
+  if(["portfolio","canais","orcamento"].includes(r)) bindAbrir();
   if(r==="produtos"){ bindPreco(); main.querySelectorAll("[data-scroll]").forEach(a=>a.onclick=e=>{ e.preventDefault(); const t=document.getElementById(a.dataset.scroll); if(t) t.scrollIntoView({block:"start"}); });
     if(ui.goPesquisa){ ui.goPesquisa=false; const t=document.getElementById("pesquisa"); if(t) t.scrollIntoView({block:"start"}); const pr=document.getElementById("cfPreco"); if(pr) pr.focus({preventScroll:true}); } }
   const sp=document.getElementById("simPct"); if(sp) sp.oninput=()=>{ const p=+sp.value/100, g=p*+sp.dataset.big*+sp.dataset.dm; document.getElementById("simPctV").textContent=sp.value+"%"; document.getElementById("simGanho").textContent=brlK(g); document.getElementById("simAno").textContent=brlK(g*12); };

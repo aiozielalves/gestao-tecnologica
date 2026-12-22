@@ -30,7 +30,7 @@ const pad2 = n => String(n).padStart(2,"0");
 const ymKey = (ano,m) => ano+"-"+pad2(m);
 const r2 = v => Math.round((+v||0)*100)/100;
 const zeros = () => Array(12).fill(0);
-const METODOS = [["media","Média da janela"],["sazonal","Mesmo mês do ano anterior"],["ultimo","Último mês realizado"],["pct","% da receita"],["fixo","Valor fixo mensal"],["equipe","Equipe (automático)"],["zero","Zerado"]];
+const METODOS = [["media","Média da janela"],["sazonal","Mesmo mês do ano anterior"],["ultimo","Último mês realizado"],["pct","% da receita"],["fixo","Valor fixo mensal"],["contratos","Contratos: receita líquida (automático)"],["equipe","Equipe (automático)"],["zero","Zerado"]];
 /* Equipe → Planejamento: todo o time entra no orçamento pela conta de cada pessoa (custo integral).
    Cada pessoa tem um período total e períodos em projeto; com "expurgar" ligado, os meses cobertos por projeto saem do orçamento. */
 const EQ_FIXAS = ["Despesa fixa","A2 · Equipe"];
@@ -68,6 +68,20 @@ function eqResumoAno(ano){
   for (const e of (LIVE.equipe||[])) eqMeses(e,ano).forEach((m,i)=>{ if(!m) return; integral[i]+=m.v; if(m.prj) coberto[i]+=m.v; });
   const exp=eqExpurga(), it=integral.reduce((s,x)=>s+x,0), ct=coberto.reduce((s,x)=>s+x,0);
   return {integral, coberto, exp, it, ct, lancado: exp ? it-ct : it};
+}
+/* Contratos → Planejamento: só a receita líquida de projetos e serviços contratados (o que a empresa fatura para si).
+   Bolsas, equipamentos, software, custeio e custos de execução ficam fora. Ver pfLiquida em portfolio.js. */
+function ctContratos(ano){
+  if (LIVE.projetos==null || LIVE.servicos==null) return [];
+  return pfItens(true).filter(x=>x.tipo==="ativo" && !["proposta","cancelado"].includes(x.d.status)).map(x=>{
+    const q=pfLiquida(x.f, x.valor, x.serv), bruto=pfReceitaAno(x,ano), k=x.valor?q.v/x.valor:0, m=(bruto||zeros()).map(v=>v*k);
+    const canal=CANAIS.find(c=>c.id===x.d.linha) || CANAIS.find(c=>c.id===(x.serv?linhaServico():linhaProjeto()));
+    return {x, q, semVig:!bruto, m, ano:m.reduce((s,v)=>s+v,0), conta:(canal||{}).receita||null}; });
+}
+function ctPlanAno(ano){
+  const out={};
+  for (const c of ctContratos(ano)) if (c.conta && c.ano){ const v=(out[c.conta] ||= zeros()); c.m.forEach((x,i)=>v[i]+=x); }
+  return out;
 }
 const grupoPapel = g => ((CFG.estrutura.grupos.find(x=>x.id===g))||{}).papel;
 const recOperacionais = () => { const ids = CANAIS.map(c=>c.receita); return ids.length ? ids : B.contas.filter(c=>grupoPapel(c.g)==="receita" && !c.naoOperacional).map(c=>c.id); };
@@ -110,7 +124,7 @@ function baseWindow(ano, n){
 }
 const _planCache = {};
 function planYear(ano){
-  const key = ano+"|"+(LIVE.planVer||0)+"|"+(LIVE.lancVer||0)+"|"+(LIVE.cfgVer||0)+"|"+(LIVE.eqVer||0)+"|"+eqExpurga();
+  const key = ano+"|"+(LIVE.planVer||0)+"|"+(LIVE.lancVer||0)+"|"+(LIVE.cfgVer||0)+"|"+(LIVE.eqVer||0)+"|"+(LIVE.ctVer||0)+"|"+eqExpurga();
   if (_planCache[key]) return _planCache[key];
   const P=planCfg(ano), n=+P.janela||6, W=baseWindow(ano,n);
   const orcBase = LIVE.hist[ano] && LIVE.hist[ano].orc;
@@ -120,8 +134,8 @@ function planYear(ano){
   const avg = id => W.length ? W.reduce((s,p)=>s+p.R[id][p.i],0)/W.length : 0;
   const last = id => W.length ? W[W.length-1].R[id][W[W.length-1].i] : 0;
   const prevYear = realYear(ano-1);
-  const EQP = eqPlanAno(ano);
-  const methodOf = id => contaCfg(ano,id).metodo || (EQP[id] ? "equipe" : orcBase ? "planilha" : defMetodo(id));
+  const EQP = eqPlanAno(ano), CTR = ctPlanAno(ano);
+  const methodOf = id => contaCfg(ano,id).metodo || (EQP[id] ? "equipe" : CTR[id] ? "contratos" : orcBase ? "planilha" : defMetodo(id));
   const lastIdx = W.length ? (W[W.length-1].y-(ano-1))*12 + W[W.length-1].i : 11;
   const steps = i => (i+12) - lastIdx;
   const order = [...B.contas.filter(c=>grupoPapel(c.g)==="receita"), ...B.contas.filter(c=>grupoPapel(c.g)!=="receita")];
@@ -138,6 +152,7 @@ function planYear(ano){
       v = zeros().map((_,i)=>pct*refs.reduce((t,r)=>t+(out[r]?out[r][i]:0),0));
     }
     else if (met==="equipe") v = (EQP[id]||zeros()).slice();
+    else if (met==="contratos") v = (CTR[id]||zeros()).slice();
     else if (met==="fixo") v = zeros().map(()=>+cfg.fixo||0);
     else v = zeros();
     const aj=(+cfg.ajuste||0)/100; if (aj) v=v.map(x=>x*(1+aj));
