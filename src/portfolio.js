@@ -49,14 +49,45 @@ function pfCalc(f, valor){
   return {R, exec, mexec, neg, tot, margem:mexec+neg, pct: base ? (mexec+neg)/base : null, E:Math.round(E), N:Math.round(N), nota, dec:PF_DEC[di], motivos, avaliado,
     temFin: tot>0, difValor: valor && tot ? valor-tot : 0};
 }
-/* Receita líquida: a parte do contrato que a empresa fatura para si. Ganho indireto (bolsa, bem, licença, custeio) não é receita.
-   Valor informado na ficha > contrato direto (C) = valor − execução > demais = só a rubrica Terceiros (margem + negócio). */
+/* Receita líquida = soma das margens (margem na execução + negócio). É o único valor do contrato que segue para o resto da empresa.
+   Cada margem é dinheiro (a empresa fatura) ou benefício (bolsa, bem, licença: não é dinheiro e tem uma despesa ligada).
+   Padrão: Terceiros e contrato direto (C) = dinheiro; demais rubricas = benefício. ficha.nat[k] muda; ficha.recLiq corrige a parte em dinheiro.
+   Despesa do benefício: bolsas = time alocado (eqBolsa); demais = ficha.despB[k], ou o próprio valor do benefício quando vazio. */
+const pfNatPad = (f, k) => k==="E" || f.arq==="C" ? "din" : "ben";
+const pfNat = (f, k) => (f.nat||{})[k] || pfNatPad(f, k);
 function pfLiquida(f, valor, serv){
-  f=f||{}; const c=pfCalc(f,valor), lim=v=>Math.max(0,Math.min(valor||0,v));
-  if (f.recLiq!=null && f.recLiq!=="") return {v:lim(+f.recLiq), via:"valor informado"};
-  if (f.arq==="C" || (serv && !f.arq && !c.temFin)) return {v:lim((valor||0)-c.exec), via:"contrato direto"};
-  if (!c.temFin) return {v:0, via:"detalhar na viabilidade", pend:true};
-  const e=c.R.find(r=>r.k==="E"); return {v:lim(e.m+e.n), via:"rubrica Terceiros"};
+  f=f||{}; const c=pfCalc(f,valor), dir=f.arq==="C" || (serv && !f.arq && !c.temFin), mg=r=>r.m+r.n;
+  const benL = c.R.filter(r=>pfNat(f,r.k)==="ben" && mg(r)>0).map(r=>{ const d=(f.despB||{})[r.k]; return {k:r.k, t:r.t, v:mg(r), desp:r.k==="A" ? null : d!=null&&d!=="" ? +d : mg(r)}; });
+  const ben=sum(benL.map(b=>b.v)), lim=v=>Math.max(0,Math.min(valor||0,v)), q=(din,via,x={})=>({v:din+ben, din, ben, benL, via, ...x});
+  if (f.recLiq!=null && f.recLiq!=="") return q(lim(+f.recLiq), "dinheiro informado na viabilidade");
+  if (dir) return q(lim((valor||0)-c.exec-ben), "contrato direto");
+  if (!c.temFin) return q(0, "detalhar na viabilidade", {pend:true});
+  return q(lim(sum(c.R.filter(r=>pfNat(f,r.k)==="din").map(mg))), "soma das margens");
+}
+/* Benefício no orçamento: receita e despesa entram juntas (incluir) ou saem juntas (expurgar). benModo do contrato vale mais que o padrão da empresa */
+const benExp = d => d && d.benModo ? d.benModo==="exp" : eqExpurga();
+const benDocs = () => [...(LIVE.projetos||[]).map(d=>({col:"projetos",d})), ...(LIVE.servicos||[]).map(d=>({col:"servicos",d}))];
+function benEstado(){
+  const xs=pfItens(true).filter(x=>x.tipo==="ativo" && !["proposta","cancelado"].includes(x.d.status) && pfLiquida(x.f,x.valor,x.serv).ben>0).map(x=>benExp(x.d));
+  return !xs.length ? (eqExpurga()?"exp":"inc") : xs.every(Boolean) ? "exp" : xs.some(Boolean) ? "misto" : "inc";
+}
+function benBtns(){
+  const e=benEstado(), T={inc:"Incluídos",exp:"Expurgados",misto:"Definido por projeto"};
+  if (readOnly()||!LIVE.db) return `<span class="pill p-fav">Benefícios: ${T[e].toLowerCase()}</span>`;
+  return `<span style="font-size:13px">Benefícios de todos os contratos:</span> <button class="btn sm ${e==="inc"?"pri":""}" data-benall="inc" aria-pressed="${e==="inc"}">Incluir receita e despesa</button> <button class="btn sm ${e==="exp"?"pri":""}" data-benall="exp" aria-pressed="${e==="exp"}">Expurgar receita e despesa</button>${e==="misto"?` <span class="dim" style="font-size:12px">hoje: definido por projeto</span>`:""}`;
+}
+function benSel(col, d){
+  const x=benExp(d); if (readOnly()||!LIVE.db) return x?"Expurgado":"Incluído";
+  return `<select class="inl" data-benm="${col}|${d.id}" aria-label="Benefício no orçamento"><option value="inc" ${x?"":"selected"}>Incluir</option><option value="exp" ${x?"selected":""}>Expurgar</option></select>`;
+}
+function bindBen(){
+  document.querySelectorAll("#main [data-benall]").forEach(b=>b.onclick=()=>{ const m=b.dataset.benall; document.querySelectorAll("#main [data-benall]").forEach(x=>x.disabled=true);
+    write(async()=>{ const quem={atualizadoEm:Date.now(), atualizadoPor:LIVE.me};
+      await LIVE.db.doc("portfolio/estrategia").set({...(LIVE.pfDoc||{}), expurgarProjetos:m==="exp", ...quem});
+      for (const {col,d} of benDocs()) if (d.benModo) await LIVE.db.doc(col+"/"+d.id).update({benModo:null, ...quem});
+      rerenderKeep(); }, m==="exp" ? "Benefícios expurgados: receita e despesa fora do orçamento." : "Benefícios incluídos: receita e despesa no orçamento."); });
+  document.querySelectorAll("#main [data-benm]").forEach(s=>s.onchange=()=>{ const [col,id]=s.dataset.benm.split("|"), v=s.value; s.disabled=true; s.blur();
+    write(async()=>{ await LIVE.db.doc(col+"/"+id).update({benModo:v, atualizadoEm:Date.now(), atualizadoPor:LIVE.me}); rerenderKeep(); }, v==="exp" ? "Benefício expurgado neste contrato." : "Benefício incluído neste contrato."); });
 }
 const pfPill = c => c.avaliado ? `<span class="pill p-${c.dec.k==="top"?"fav":c.dec.k}" title="E ${c.E} · N ${c.N}">${c.dec.k==="top"?"★ ":""}${c.nota} · ${c.dec.t}</span>` : `<span class="pill" style="opacity:.7">sem análise</span>`;
 
@@ -163,7 +194,6 @@ V.portfolio = () => {
     const tudo = ps.length===1 && !(ps[0].inicio && ps[0].inicio!==e.inicio) && !(ps[0].fim && ps[0].fim!==e.fim);
     return ps.map(p=>`${esc(prjNome(p.alvo))} <span class="dim">${pfVig(p.inicio||e.inicio,p.fim||e.fim)}</span>`).join("<br>") + (tudo?"":`<br><span class="dim">Estrutura no restante</span>`); };
   const eqR = eqResumoAno(ano);
-  const expBtn = id => ro ? `<span class="pill ${eqR.exp?"p-fav":"p-ate"}">${eqR.exp?"Expurgo ligado":"Custo integral"}</span>` : `<button class="btn sm ${eqR.exp?"pri":""}" id="${id}" aria-pressed="${eqR.exp}" title="Liga/desliga a retirada, do orçamento, do custo do time pago pelas bolsas dos projetos">${eqR.exp?"Expurgo ligado: sem o custo pago por bolsas":"Expurgo desligado: custo integral do time"}</button>`;
   const eqTri = [0,1,2,3].map(q=>sum(EQ.map(e=>tri(e)[q])));
   const eqTab = EQ.length ? `<div class="tw"><table><thead><tr><th style="text-align:left">Pessoa</th><th style="text-align:left">Função</th><th style="text-align:left">Alocação</th><th style="text-align:left">Rubrica</th><th style="text-align:left">Planejamento</th><th>R$/mês</th><th>Período</th>${[1,2,3,4].map(q=>`<th>${q}T${String(ano).slice(2)}</th>`).join("")}<th>Total ${ano}</th><th></th></tr></thead><tbody>
       ${eqOrd.map(e=>{ const t=tri(e); return `<tr><td style="text-align:left"><b>${esc(e.pessoa)}</b></td><td style="text-align:left">${esc(e.funcao||"")}</td><td style="text-align:left;font-size:12px">${alocTxt(e)}</td><td style="text-align:left">${esc(e.rubrica||"")}</td><td style="text-align:left;font-size:12px">${esc((CONTA[eqContaPadrao(e)]||{}).n||"sem conta")}${(()=>{ const n=eqMeses(e,ano).filter(m=>m&&m.prj).length; return n?`<div class="dim">${n} ${n===1?"mês":"meses"} em projeto</div>`:""; })()}</td>
@@ -171,8 +201,9 @@ V.portfolio = () => {
         <td>${ro?"":`<button class="linkbtn" data-pfee="${e.id}">editar</button> <button class="linkbtn danger" data-pfed="${e.id}">excluir</button>`}</td></tr>`; }).join("")}
       <tr class="tot"><td colspan="5" style="text-align:left">Custo do time · ${EQ.length} pessoa${EQ.length===1?"":"s"}</td><td>${brlK(sum(EQ.filter(e=>pfEqMensalAno(e,ano).some(Boolean)).map(e=>pfN(e.mensal))))}<span class="dim">/mês</span></td><td></td>${eqTri.map(v=>`<td>${brlK(v)}</td>`).join("")}<td>${brlK(sum(eqTri))}</td><td></td></tr>
     </tbody></table></div>
-    <div class="actions" style="align-items:center">${expBtn("eqExp2")}<span style="font-size:13px">No <a href="#orcamento">Planejamento de ${ano}</a>: custo integral ${brlK(eqR.it)} · pago por bolsas ${brlK(eqR.ct)} · <b>lançado ${brlK(eqR.lancado)}</b></span></div>
-    <p class="src">* custo estimado, a ajustar. Valores por trimestre do ano selecionado, pelo período total de cada pessoa. Todo o time entra no orçamento pela conta indicada; com o expurgo ligado, sai do orçamento só a parte paga pelas bolsas de cada projeto.</p>` : `<div class="empty">Nenhuma pessoa alocada. Use “Adicionar pessoa” para montar o time por projeto.</div>`;
+    <div class="actions" style="align-items:center">${benBtns()}</div>
+    <p style="font-size:13px;margin:6px 0 0">No <a href="#orcamento">Planejamento de ${ano}</a>: custo integral ${brlK(eqR.it)} · pago por bolsas ${brlK(eqR.ct)} · expurgado ${brlK(eqR.st)} · <b>lançado ${brlK(eqR.lancado)}</b></p>
+    <p class="src">* custo estimado, a ajustar. Valores por trimestre do ano selecionado, pelo período total de cada pessoa. Todo o time entra no orçamento pela conta indicada; ao expurgar o benefício de um projeto, saem juntas a receita da bolsa e a parte do time que ela paga.</p>` : `<div class="empty">Nenhuma pessoa alocada. Use “Adicionar pessoa” para montar o time por projeto.</div>`;
   return head_ + `${liveBanner()}
   <section class="grid g4">
     ${kpi("Carteira ativa", brlK(vAt), `${at.filter(x=>!x.serv).length} projeto(s) · ${at.filter(x=>x.serv).length} serviço(s)`)}
@@ -225,10 +256,10 @@ function pfForm(col, d, boxId){
     </div>
     <p class="note" id="pfArqHint"></p>
     <h3>Estrutura financeira por rubrica <small class="dim">valores do contrato ou plano de trabalho, em R$</small></h3>
-    <div class="tw"><table><thead><tr><th style="text-align:left">Rubrica</th><th>Execução<div class="dim" style="font-size:11px;font-weight:400">itens tipo 1 consumidos</div></th><th>Margem na execução<div class="dim" style="font-size:11px;font-weight:400">sobra nos itens tipo 1</div></th><th>Negócio<div class="dim" style="font-size:11px;font-weight:400">itens tipo 2 que ficam</div></th><th>Total da rubrica</th></tr></thead><tbody>
-      ${PF_RUB.map(r=>{ const x=f.rub[r.k]||{}; return `<tr><td style="text-align:left">${r.k} · ${r.t}</td>${["e","m","n"].map(c=>`<td><input class="inl num" data-rb="${r.k}|${c}" value="${money(x[c])}" inputmode="decimal" style="width:120px"></td>`).join("")}<td data-rt="${r.k}"></td></tr>`; }).join("")}
-      <tr class="tot"><td style="text-align:left">Total do projeto</td><td id="pfTe"></td><td id="pfTm"></td><td id="pfTn"></td><td id="pfTt"></td></tr></tbody></table></div>
-    <div class="form"><label>Receita líquida da empresa (R$)<input id="pfLiq" inputmode="decimal" value="${f.recLiq!=null&&f.recLiq!==""?nf2.format(+f.recLiq):""}"></label></div>
+    <div class="tw"><table><thead><tr><th style="text-align:left">Rubrica</th><th>Execução<div class="dim" style="font-size:11px;font-weight:400">consumido</div></th><th>Margem na execução<div class="dim" style="font-size:11px;font-weight:400">sobra do tipo 1</div></th><th>Negócio<div class="dim" style="font-size:11px;font-weight:400">tipo 2 que fica</div></th><th style="white-space:normal">Total da rubrica</th><th style="text-align:left">A margem é<div class="dim" style="font-size:11px;font-weight:400">tipo do ganho</div></th><th>Despesa ligada<div class="dim" style="font-size:11px;font-weight:400">vazio = benefício</div></th></tr></thead><tbody>
+      ${PF_RUB.map(r=>{ const x=f.rub[r.k]||{}; return `<tr><td style="text-align:left">${r.k} · ${r.t}</td>${["e","m","n"].map(c=>`<td><input class="inl num" data-rb="${r.k}|${c}" value="${money(x[c])}" inputmode="decimal" style="width:104px"></td>`).join("")}<td data-rt="${r.k}"></td><td style="text-align:left"><select class="inl" data-nt="${r.k}">${[["","Automático"],["din","Dinheiro"],["ben","Benefício"]].map(([k,t])=>`<option value="${k}" ${((f.nat||{})[r.k]||"")===k?"selected":""}>${t}</option>`).join("")}</select></td><td>${r.k==="A"?`<span class="dim" data-dsx="A" style="font-size:12px">time alocado</span>`:`<input class="inl num" data-ds="${r.k}" data-dsx="${r.k}" value="${(f.despB||{})[r.k]!=null?nf2.format(+f.despB[r.k]):""}" inputmode="decimal" style="width:104px" aria-label="Despesa do benefício ${r.t}">`}</td></tr>`; }).join("")}
+      <tr class="tot"><td style="text-align:left">Total do projeto</td><td id="pfTe"></td><td id="pfTm"></td><td id="pfTn"></td><td id="pfTt"></td><td></td><td></td></tr></tbody></table></div>
+    <div class="form">${contr?`<label>Benefício no orçamento<select id="pfBen"><option value="">Padrão da empresa (${eqExpurga()?"expurgar":"incluir"})</option><option value="inc" ${d.benModo==="inc"?"selected":""}>Incluir receita e despesa</option><option value="exp" ${d.benModo==="exp"?"selected":""}>Expurgar receita e despesa</option></select></label>`:""}<label>Receita em dinheiro, se diferente do cálculo (R$)<input id="pfLiq" inputmode="decimal" value="${f.recLiq!=null&&f.recLiq!==""?nf2.format(+f.recLiq):""}"></label></div>
     <p class="note" id="pfLiqHint"></p>
     <h3>Nota de viabilidade <small class="dim">atende: peso cheio · parcial: metade · não atende: 0 · nota = 50% E + 50% N</small></h3>
     <div class="tw"><table><thead><tr><th style="text-align:left">Rubrica</th><th style="text-align:left">Execução (E) · atende o projeto</th><th>Peso</th><th></th><th style="text-align:left">Negócio (N) · fica para a empresa</th><th>Peso</th><th></th></tr></thead><tbody>
@@ -239,7 +270,9 @@ function pfForm(col, d, boxId){
     <div class="form"><label class="full">Estratégia / recomendação<input id="pfAcao" maxlength="200" value="${esc(f.acao||"")}" placeholder="Ex.: incluir E2 ou C2 além de pessoal antes de assinar"></label></div>
     <div class="actions"><button class="btn pri" type="submit">Salvar viabilidade</button><button class="btn" type="button" id="pfCanc">Cancelar</button></div></form>`;
   const $ = id => document.getElementById(id);
-  const ler = () => { const x = {arq:$("pfArq").value, fonte:$("pfFonte").value.trim(), inicio:$("pfIni").value||null, fim:$("pfFim").value||null, prazo:$("pfPrazo").checked, recLiq:parseBR($("pfLiq").value), acao:$("pfAcao").value.trim(), rub:{}, crit:{}};
+  const ler = () => { const x = {arq:$("pfArq").value, fonte:$("pfFonte").value.trim(), inicio:$("pfIni").value||null, fim:$("pfFim").value||null, prazo:$("pfPrazo").checked, recLiq:parseBR($("pfLiq").value), acao:$("pfAcao").value.trim(), rub:{}, crit:{}, nat:{}, despB:{}};
+    box.querySelectorAll("[data-nt]").forEach(s=>{ if(s.value) x.nat[s.dataset.nt]=s.value; });
+    box.querySelectorAll("[data-ds]").forEach(i=>{ const v=parseBR(i.value); if(v!=null) x.despB[i.dataset.ds]=v; });
     box.querySelectorAll("[data-rb]").forEach(i=>{ const [k,c]=i.dataset.rb.split("|"); (x.rub[k] ||= {})[c] = parseBR(i.value)||0; });
     box.querySelectorAll("[data-cr]").forEach(s=>{ if(s.value!=="") x.crit[s.dataset.cr]=+s.value; });
     return x; };
@@ -247,8 +280,9 @@ function pfForm(col, d, boxId){
     c.R.forEach(r=>{ const td=box.querySelector(`[data-rt="${r.k}"]`); if(td) td.textContent=brl(r.tot); });
     $("pfTe").textContent=brl(c.exec); $("pfTm").textContent=brl(c.mexec); $("pfTn").textContent=brl(c.neg); $("pfTt").textContent=brl(c.tot);
     const a=PF_ARQ.find(z=>z.k===x.arq); $("pfArqHint").textContent = a ? `${a.k} · ${a.t}: ${a.logica}. Negócio principal: ${a.neg}. Perfil por rubrica (bolsas, equipamentos, software, custeio, terceiros): ${a.perfil.join(", ")}. Itens tipo 2 mais fortes: ${a.fortes}.` : "";
-    const lq=pfLiquida({...x,recLiq:null}, valor, col==="servicos"||(col==="oportunidades"&&vdCalc(d).rec)); $("pfLiq").placeholder=nf2.format(lq.v);
-    $("pfLiqHint").textContent=`É o valor que vai para o Planejamento quando o contrato é fechado. Vazio usa o cálculo: ${brl(lq.v)} (${lq.via}). Bolsas, equipamentos, software e custeio são ganho indireto e ficam fora.`;
+    const sv=col==="servicos"||(col==="oportunidades"&&vdCalc(d).rec), l0=pfLiquida({...x,recLiq:null}, valor, sv), lq=pfLiquida(x, valor, sv); $("pfLiq").placeholder=nf2.format(l0.din);
+    box.querySelectorAll("[data-nt]").forEach(s=>{ s.options[0].textContent=`Auto: ${pfNatPad(x,s.dataset.nt)==="din"?"dinheiro":"benefício"}`; const e=box.querySelector(`[data-dsx="${s.dataset.nt}"]`); if(e) e.style.visibility=pfNat(x,s.dataset.nt)==="ben"?"":"hidden"; });
+    $("pfLiqHint").innerHTML=`<b>Receita líquida: ${brl(lq.v)}</b> = ${brl(lq.din)} em dinheiro + ${brl(lq.ben)} em benefício (${lq.via}). É só ela que segue para o Planejamento, o DRE orçado e a Receita geral quando o contrato é fechado. O benefício entra com a despesa ligada a ele, ou os dois são expurgados juntos.`;
     $("pfRes").innerHTML = `<div class="grid g4">
         <div><span class="dim" style="font-size:12px">Execução (E)</span><div style="font:600 22px var(--f-mono)">${c.E}</div></div>
         <div><span class="dim" style="font-size:12px">Negócio (N)</span><div style="font:600 22px var(--f-mono)">${c.N}</div></div>
@@ -259,9 +293,9 @@ function pfForm(col, d, boxId){
   box.oninput = upd; box.onchange = upd; upd();
   $("pfCanc").onclick = () => { box.innerHTML=""; };
   box.scrollIntoView({block:"start"}); $("pfArq").focus({preventScroll:true});
-  $("pfForm").onsubmit = e => { e.preventDefault(); const x=ler();
+  $("pfForm").onsubmit = e => { e.preventDefault(); const x=ler(), benSelV=($("pfBen")||{}).value;
     const ficha = {...x, avaliadoEm:Date.now(), avaliadoPor:LIVE.me};
-    const extra = contr ? {inicio:x.inicio||d.inicio||null, fim:x.fim||d.fim||null} : {};
+    const extra = contr ? {benModo:benSelV||null, inicio:x.inicio||d.inicio||null, fim:x.fim||d.fim||null} : {};
     box.innerHTML = "";
     write(()=>LIVE.db.doc(col+"/"+d.id).set({...d, ...extra, ficha, atualizadoEm:Date.now(), atualizadoPor:LIVE.me}), "Viabilidade salva.");
   };
@@ -319,7 +353,6 @@ function pfEqForm(e, alvoD){
       inicio:$("peI").value||null, fim:$("peE").value||null, estimado:$("peS").checked, periodos, alvo:(periodos[0]||{}).alvo||"estrutura", atualizadoEm:Date.now(), atualizadoPor:LIVE.me}; if(!d.pessoa) return; box.innerHTML="";
     if (e.id) write(()=>LIVE.db.doc("equipe/"+e.id).set({...e, ...d}), "Pessoa salva."); else write(()=>LIVE.db.collection("equipe").add({...d, criadoEm:Date.now(), criadoPor:LIVE.me}), "Pessoa adicionada."); };
 }
-const eqToggle = () => pfSaveDoc({expurgarProjetos: !eqExpurga()}, eqExpurga() ? "Expurgo desligado: orçamento com custo integral do time." : "Expurgo ligado: custo pago por bolsas fora do orçamento.");
 function bindPortfolio(){
   const main=document.getElementById("main"), $=id=>document.getElementById(id);
   const as=$("pfAno"); if(as) as.onchange=()=>{ ui6.pfAno=+as.value; store.set("pfAno",ui6.pfAno); rerenderKeep(); };
@@ -340,7 +373,6 @@ function bindPortfolio(){
   main.querySelectorAll("[data-pfad]").forEach(b=>b.onclick=()=>{ const i=+b.dataset.pfad; if(b.dataset.c!=="1"){ b.dataset.c="1"; b.textContent="confirmar exclusão"; setTimeout(()=>{ b.dataset.c=""; b.textContent="excluir"; },4000); return; }
     const L=((LIVE.pfDoc||{}).acoes||[]).filter((_,k)=>k!==i); pfSaveDoc({acoes:L}, "Ação excluída."); });
   const en=$("pfEqNova"); if(en) en.onclick=()=>pfEqForm(null);
-  const ex2=$("eqExp2"); if(ex2) ex2.onclick=()=>{ ex2.disabled=true; eqToggle(); };
   main.querySelectorAll("[data-pfee]").forEach(b=>b.onclick=()=>pfEqForm((LIVE.equipe||[]).find(e=>e.id===b.dataset.pfee)));
   main.querySelectorAll("[data-pfed]").forEach(b=>b.onclick=()=>{ const id=b.dataset.pfed; if(b.dataset.c!=="1"){ b.dataset.c="1"; b.textContent="confirmar exclusão"; setTimeout(()=>{ b.dataset.c=""; b.textContent="excluir"; },4000); return; }
     write(()=>LIVE.db.doc("equipe/"+id).delete(), "Pessoa removida."); });

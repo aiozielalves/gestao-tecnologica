@@ -76,7 +76,12 @@ function detView(col, d){
   const time = `<section class="panel"><h2>Time <small>quem está alocado, por quanto tempo e quanto custa</small></h2><div id="pfEqBox"></div>
     ${T.length?`<div class="tw"><table><thead><tr><th>Pessoa</th><th style="text-align:left">Função</th><th>Período aqui</th><th>R$/mês</th><th>Custo no período</th><th></th></tr></thead><tbody>${T.map(({e,ps})=>`<tr><td><b>${esc(e.pessoa)}</b></td><td style="text-align:left">${esc(e.funcao||"")}</td><td>${ps.map(p=>pfVig(p.inicio||e.inicio,p.fim||e.fim).replace("? – ?","contínuo").replace("A definir","contínuo")).join("<br>")}</td><td>${brl(pfN(e.mensal))}${e.estimado?`<span class="dim" title="custo estimado">*</span>`:""}</td><td>${brlK(sum(ps.map(p=>pfN(e.mensal)*pfOverlap(p.inicio||e.inicio||d.inicio, p.fim||e.fim||d.fim, d.inicio||p.inicio||e.inicio, d.fim||p.fim||e.fim))))}</td><td>${ro?"":`<button class="linkbtn" data-pfee="${e.id}">editar</button> <button class="linkbtn danger" data-dtsai="${e.id}">tirar daqui</button>`}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">Ninguém alocado ainda.</div>`}
     ${ro?"":`<div class="actions"><button class="btn sm" id="dtEqNova">Cadastrar pessoa nova</button>${(LIVE.equipe||[]).some(e=>!T.some(t=>t.e.id===e.id))?`<label class="dim" style="font-size:13px">Alocar do time <select class="inl" id="dtEqSel"><option value="">— escolha —</option>${(LIVE.equipe||[]).filter(e=>!T.some(t=>t.e.id===e.id)).sort((a,b)=>String(a.pessoa).localeCompare(String(b.pessoa))).map(e=>`<option value="${e.id}">${esc(e.pessoa)}</option>`).join("")}</select></label>`:""}</div>`}
-    ${ajusteTime}${srv&&T.length?`<p class="src">O custo do time do serviço continua no orçamento da empresa, mesmo com o expurgo ligado: quem paga é a receita do contrato, que também entra no resultado.</p>`:""}</section>`;
+    ${ajusteTime}${T.length&&!eqBolsa(id).verba?`<p class="src">O custo do time daqui fica no orçamento da empresa: quem paga é a receita em dinheiro do contrato, que também entra no resultado.</p>`:""}</section>`;
+  // receita líquida
+  const lq=pfLiquida(d.ficha, srv?srvTotal(d):c.valor, srv), bo=eqBolsa(id), dO=sum(lq.benL.filter(b=>b.k!=="A").map(b=>b.desp)), usado=bo.custo*bo.f;
+  const liquida = `<section class="panel"><h2>Receita líquida <small>soma das margens · é só ela que segue para o Planejamento</small></h2>
+    <div class="grid g3">${kpi("Receita líquida", brlK(lq.v), lq.via)}${kpi("Em dinheiro", brlK(lq.din), "o que a empresa fatura para si")}${kpi("Em benefício", lq.ben?brlK(lq.ben):"—", lq.ben?lq.benL.map(b=>`${esc(b.t)} ${brlK(b.v)}`).join(" · "):"nenhuma margem em benefício")}</div>
+    ${lq.ben?`<div class="actions" style="align-items:center"><span style="font-size:13px">Benefício no orçamento, receita e despesa juntas:</span> ${benSel(col,d)}<span class="dim" style="font-size:12px">despesa ligada ${brlK(usado+dO)}${bo.verba-usado>0.5?` · bolsas ainda sem uso ${brlK(bo.verba-usado)}`:""}${bo.custo-usado>0.5?` · time acima da verba, pago pela empresa ${brlK(bo.custo-usado)}`:""}</span></div>`:""}</section>`;
   // macroentregas + gantt
   const ex=gtEixo([d.inicio,d.fim,...E.flatMap(e=>[e.inicio,e.fim])]);
   const eo=E.map((e,i)=>({e,i})).sort((a,b)=>String(a.e.inicio||a.e.fim||"9").localeCompare(String(b.e.inicio||b.e.fim||"9")));
@@ -99,7 +104,7 @@ function detView(col, d){
     ${(+d.faturado||0)||(+d.custoReal||0)?`<p class="src">Saldo anterior informado no cadastro, somado aos lançamentos: faturado ${brl(+d.faturado||0)}${srv?"":` · custo ${brl(+d.custoReal||0)}`}. Esse saldo não entra no DRE.</p>`:""}
     ${podeLancar()?`<div class="actions"><button class="btn sm" id="dtLrec">Lançar receita</button><button class="btn sm" id="dtLdesp">Lançar custo</button></div>`:""}</section>`;
   return topo + `${liveBanner()}<div class="actions"><span id="liveStatus" class="status" role="status"></span></div><section class="grid g4">${kp}</section>
-    <div id="${srv?"srvFormBox":"prjFormBox"}"></div>${entregas}${time}<section class="grid g2">${real}${atual}</section>
+    <div id="${srv?"srvFormBox":"prjFormBox"}"></div>${liquida}${entregas}${time}<section class="grid g2">${real}${atual}</section>
     ${d.obs?`<section class="panel"><h2>Observações</h2><p class="note" style="white-space:pre-line">${esc(d.obs)}</p></section>`:""}`;
 }
 function detSalvar(col, id, patch, msg){ return write(()=>LIVE.db.doc(col+"/"+id).update({...patch, atualizadoEm:Date.now(), atualizadoPor:LIVE.me}), msg); }
@@ -123,6 +128,7 @@ function entForm(col, d, i){
     const L=(d.entregas||[]).slice(); if (i!=null) L[i]=n; else L.push(n); box.innerHTML=""; detSalvar(col,d.id,{entregas:L},"Macroentrega salva."); };
 }
 function bindDet(col, d){
+  bindBen();
   const $=x=>document.getElementById(x), main=$("main"), srv=col==="servicos";
   const on=(id,fn)=>{ const b=$(id); if(b) b.onclick=()=>fn(b); };
   on("dtVoltar",()=>{ (srv?ui4:ui3).sel=null; render(); scrollTo(0,0); });
@@ -214,27 +220,26 @@ function lancMesView(ano, mm){
 
 /* ================= Receita geral: compilado de projetos e serviços ================= */
 V.canais = () => {
-  const topo = head(`Receita geral ${ANO}`, "Tudo o que projetos e serviços geram de receita num só lugar: previsto pelos contratos, planejado no orçamento e realizado.", `<div class="ctl">${anoSel()}</div>`);
+  const topo = head(`Receita geral ${ANO}`, "Tudo o que projetos e serviços geram de receita num só lugar: receita líquida dos contratos, planejado no orçamento e realizado.", `<div class="ctl">${anoSel()}</div>`);
   if (LIVE.projetos==null || LIVE.servicos==null) return topo + `${liveBanner()}<div class="empty">Carregando receitas…</div>`;
-  const fora = s => ["proposta","cancelado"].includes(s);
-  const I = pfItens(true).filter(x=>x.tipo==="ativo" && !fora(x.d.status)).map(x=>{ const r=pfReceitaAno(x,ANO)||zeros(), liq=x.valor?sum(r)*pfLiquida(x.f,x.valor,x.serv).v/x.valor:0, la=lancAlvo(x.id); return {...x, r, liq, prev:sum(r), real:recAlvoAno(x.id,ANO), fat:(+x.d.faturado||0)+la.rec}; }).filter(x=>x.prev||x.real||x.fat<x.valor);
+  const I = ctContratos(ANO).map(c=>({...c.x, c, liq:c.q.v, din:c.dinAno, ben:c.exp?0:c.benAno, prev:c.ano, real:recAlvoAno(c.x.id,ANO)})).filter(x=>x.prev||x.real||x.c.benAno||x.c.semVig||x.c.q.pend);
   const {R}=realYear(ANO), {P:Pl}=planYear(ANO), rr=papelSum(R,"receita"), rp=papelSum(Pl,"receita");
-  const prevM=zeros().map((_,i)=>sum(I.map(x=>x.r[i])));
+  const prevM=zeros().map((_,i)=>sum(I.map(x=>x.c.m[i])));
   const soma=(xs,k)=>sum(xs.map(x=>x[k])), prj=I.filter(x=>!x.serv), srv=I.filter(x=>x.serv);
   const semV=Math.max(0, sum(rr)-soma(I,"real"));
   const kpi = (lab,val,sub) => `<div class="panel kpi"><span class="lab">${lab}</span><span class="val">${val}</span><span class="sub">${sub}</span></div>`;
-  const lin = x => `<tr><td><button class="linkbtn" data-abre2="${x.col}|${x.id}"><b>${esc(x.nome||"—")}</b></button><div class="dim" style="font-size:12px">${esc(x.cliente||"")}</div></td><td>${brlK(x.valor)}</td><td>${brlK(x.prev)}</td><td>${brlK(x.liq)}</td><td>${brlK(x.real)}</td><td>${x.liq?pc(x.real/x.liq,0):"—"}</td><td>${brlK(x.fat)}</td><td>${brlK(Math.max(0,x.valor-x.fat))}</td></tr>`;
-  const sub = (t,xs,cls="tot") => `<tr class="${cls}"><td>${t}</td><td>${brlK(soma(xs,"valor"))}</td><td>${brlK(soma(xs,"prev"))}</td><td>${brlK(soma(xs,"liq"))}</td><td>${brlK(soma(xs,"real"))}</td><td>${soma(xs,"liq")?pc(soma(xs,"real")/soma(xs,"liq"),0):"—"}</td><td>${brlK(soma(xs,"fat"))}</td><td>${brlK(sum(xs.map(x=>Math.max(0,x.valor-x.fat))))}</td></tr>`;
-  const bloco = (t,xs) => `<tr><td colspan="8" class="dim"><b>${t}</b></td></tr>${xs.map(lin).join("")||`<tr><td colspan="8" class="dim">Nenhum com receita em ${ANO}.</td></tr>`}${xs.length?sub(`Subtotal ${t.toLowerCase()}`,xs):""}`;
+  const lin = x => `<tr><td><button class="linkbtn" data-abre2="${x.col}|${x.id}"><b>${esc(x.nome||"—")}</b></button><div class="${x.c.semVig||x.c.q.pend?"neg":"dim"}" style="font-size:12px">${x.c.semVig?"definir vigência":x.c.q.pend?x.c.q.via:esc(x.cliente||"")}</div></td><td>${brlK(x.liq)}</td><td>${brlK(x.din)}</td><td>${x.c.exp&&x.c.benAno?`<span class="dim">expurgado</span>`:x.ben?brlK(x.ben):"—"}</td><td><b>${brlK(x.prev)}</b></td><td>${brlK(x.real)}</td><td>${x.din?pc(x.real/x.din,0):"—"}</td></tr>`;
+  const sub = (t,xs,cls="tot") => `<tr class="${cls}"><td>${t}</td>${["liq","din","ben","prev","real"].map(k=>`<td>${brlK(soma(xs,k))}</td>`).join("")}<td>${soma(xs,"din")?pc(soma(xs,"real")/soma(xs,"din"),0):"—"}</td></tr>`;
+  const bloco = (t,xs) => `<tr><td colspan="7" class="dim"><b>${t}</b></td></tr>${xs.map(lin).join("")||`<tr><td colspan="7" class="dim">Nenhum com receita em ${ANO}.</td></tr>`}${xs.length?sub(`Subtotal ${t.toLowerCase()}`,xs):""}`;
   return topo + `${liveBanner()}<section class="grid g4">
-    ${kpi(`Previsto em contrato ${ANO}`, brlK(sum(prevM)), "projetos e serviços contratados, pela vigência")}
+    ${kpi(`Receita líquida prevista ${ANO}`, brlK(sum(prevM)), soma(I,"ben")?`${brlK(soma(I,"din"))} em dinheiro · ${brlK(soma(I,"ben"))} em benefício`:"soma das margens, em dinheiro")}
     ${kpi("Projetos", brlK(soma(prj,"prev")), `${prj.length} contrato${prj.length===1?"":"s"} · realizado ${brlK(soma(prj,"real"))}`)}
     ${kpi("Serviços", brlK(soma(srv,"prev")), `${srv.length} contrato${srv.length===1?"":"s"} · realizado ${brlK(soma(srv,"real"))}`)}
     ${kpi(`Realizado ${ANO}`, brlK(sum(rr)), sum(rp)?`planejado no orçamento ${brlK(sum(rp))}`:"receita ainda sem valor no Planejamento")}
   </section>
-  <section class="panel"><h2>Receita mês a mês <small>previsto em contrato × planejado × realizado</small></h2><div class="chart">${chart({labels:M,bars:[{n:"Previsto em contrato",c:"var(--accent)",v:prevM},{n:"Planejado",c:"var(--plan)",v:rp},{n:"Realizado",c:"var(--warn)",v:rr}]})}</div>${legend([["Previsto em contrato","var(--accent)"],["Planejado no orçamento","var(--plan)"],["Realizado","var(--warn)"]])}</section>
-  <section class="panel"><h2>Por projeto e serviço</h2><div class="tw"><table class="gtt"><thead><tr><th>Projeto / serviço</th><th>Contrato</th><th>Previsto ${ANO}</th><th>Receita líquida ${ANO}</th><th>Realizado ${ANO}</th><th>Realizado / líquida</th><th>Faturado total</th><th>A faturar</th></tr></thead><tbody>${bloco("Projetos",prj)}${bloco("Serviços",srv)}${semV>0.5?`<tr><td>Receita realizada sem projeto ou serviço</td><td></td><td></td><td></td><td>${brlK(semV)}</td><td></td><td></td><td></td></tr>`:""}${sub("Total em contrato",I)}</tbody></table></div>
-  <p class="src">Previsto = valor do contrato distribuído pela vigência, ou o valor definido no plano plurianual do Portfólio. Receita líquida = o que a empresa fatura para si, sem bolsas e outros ganhos indiretos; é o valor levado ao Planejamento. Realizado = lançamentos vinculados. Faturado total inclui o saldo anterior informado no cadastro.</p></section>${canaisDetalhe()}`;
+  <section class="panel"><h2>Receita mês a mês <small>receita líquida dos contratos × planejado × realizado</small></h2><div class="chart">${chart({labels:M,bars:[{n:"Receita líquida",c:"var(--accent)",v:prevM},{n:"Planejado",c:"var(--plan)",v:rp},{n:"Realizado",c:"var(--warn)",v:rr}]})}</div>${legend([["Receita líquida dos contratos","var(--accent)"],["Planejado no orçamento","var(--plan)"],["Realizado","var(--warn)"]])}</section>
+  <section class="panel"><h2>Por projeto e serviço</h2><div class="tw"><table class="gtt"><thead><tr><th>Projeto / serviço</th><th>Receita líquida<div class="dim" style="font-size:11px;font-weight:400">contrato inteiro</div></th><th>Em dinheiro ${ANO}</th><th>Benefício ${ANO}</th><th>Total ${ANO}</th><th>Realizado ${ANO}</th><th>Realizado / dinheiro</th></tr></thead><tbody>${bloco("Projetos",prj)}${bloco("Serviços",srv)}${semV>0.5?`<tr><td>Receita realizada sem projeto ou serviço</td><td></td><td></td><td></td><td></td><td>${brlK(semV)}</td><td></td></tr>`:""}${sub("Total em contrato",I)}</tbody></table></div>
+  <p class="src">Receita líquida = soma das margens do contrato, o único valor levado ao Planejamento. O dinheiro é distribuído pela vigência, ou pelo plano plurianual do Portfólio. O benefício (bolsa, equipamento, licença) aparece quando está incluído no orçamento, junto com a despesa dele. Realizado = lançamentos vinculados. Valor total, faturado e a faturar ficam no detalhe de cada projeto.</p></section>${canaisDetalhe()}`;
 };
 function abrirDet(col,id){ (col==="servicos"?ui4:ui3).sel=id; if (curRoute()===col) render(); else location.hash="#"+col; }
-function bindAbrir(){ document.querySelectorAll("#main [data-abre2]").forEach(b=>b.onclick=()=>{ const [c,i]=b.dataset.abre2.split("|"); abrirDet(c,i); }); }
+function bindAbrir(){ bindBen(); document.querySelectorAll("#main [data-abre2]").forEach(b=>b.onclick=()=>{ const [c,i]=b.dataset.abre2.split("|"); abrirDet(c,i); }); }

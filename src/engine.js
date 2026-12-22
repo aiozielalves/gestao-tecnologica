@@ -57,46 +57,56 @@ function eqMeses(e, ano){
     return {v:+e.mensal||0, alvo:p?p.alvo:"estrutura", prj:!!p && p.tipo!=="servico"}; });
 }
 /* Quanto do time de um projeto a bolsa paga (0 a 1): verba da rubrica A ÷ custo do time no projeto inteiro.
-   Contrato direto (C) não paga bolsa: o time dele fica no orçamento, porque a receita entra cheia. O que passa da verba também fica. */
+   Se a margem da rubrica A é dinheiro (contrato direto), não há bolsa: o time fica no orçamento, porque a receita entra em dinheiro. O que passa da verba também fica. */
 let _bolKey=null, _bol={};
 function eqBolsa(id){
   const key=(LIVE.eqVer||0)+"|"+(LIVE.ctVer||0);
   if (key!==_bolKey){ _bolKey=key; _bol={}; }
   if (_bol[id]) return _bol[id];
-  const p=(LIVE.projetos||[]).find(x=>x.id===id); if (!p) return {verba:0, custo:0, f:0};
-  const fi=p.ficha||{}, A=pfCalc(fi,+p.valor||0).R.find(r=>r.k==="A"), verba = fi.arq==="C" ? 0 : A.m+A.n;
+  const p=(LIVE.projetos||[]).find(x=>x.id===id) || (LIVE.servicos||[]).find(x=>x.id===id); if (!p) return {verba:0, custo:0, f:0};
+  const verba=(pfLiquida(p.ficha, +p.valor||0).benL.find(b=>b.k==="A")||{v:0}).v;
   let a=null, b=null;
   for (const e of (LIVE.equipe||[])) for (const q of eqPeriodos(e)) if (q.alvo===id){ const x=eqYm(q.inicio||e.inicio||p.inicio), y=eqYm(q.fim||e.fim||p.fim); if (x!=null) a=a==null?x:Math.min(a,x); if (y!=null) b=b==null?y:Math.max(b,y); }
   let custo=0; if (a!=null) for (let k=a; k<=Math.min(b??a+11, a+119); k++) custo+=custoTimeMes(id,k);
   return (_bol[id] = {verba, custo, f: custo>0 ? Math.min(1, verba/custo) : 0});
 }
-const eqCoberto = m => m && m.prj ? m.v*eqBolsa(m.alvo).f : 0;
-function eqPlanAno(ano, exp=eqExpurga()){
+const eqCoberto = m => m && m.alvo!=="estrutura" ? m.v*eqBolsa(m.alvo).f : 0;
+const eqSai = m => { const c=eqCoberto(m); return c && benExp((LIVE.projetos||[]).find(x=>x.id===m.alvo) || (LIVE.servicos||[]).find(x=>x.id===m.alvo)) ? c : 0; };   // expurgado junto com a receita da bolsa
+function eqPlanAno(ano){
   const out = {};
   for (const e of (LIVE.equipe||[])){ const id=eqContaPadrao(e); if (!id) continue; const ms=eqMeses(e,ano), v=(out[id] ||= zeros());
-    ms.forEach((m,i)=>{ if (m) v[i] += m.v - (exp ? eqCoberto(m) : 0); }); }
+    ms.forEach((m,i)=>{ if (m) v[i] += m.v - eqSai(m); }); }
   for (const id of Object.keys(out)) if (!out[id].some(Boolean)) delete out[id];
   return out;
 }
 function eqResumoAno(ano){
-  const integral=zeros(), coberto=zeros();
-  for (const e of (LIVE.equipe||[])) eqMeses(e,ano).forEach((m,i)=>{ if(!m) return; integral[i]+=m.v; coberto[i]+=eqCoberto(m); });
-  const exp=eqExpurga(), it=integral.reduce((s,x)=>s+x,0), ct=coberto.reduce((s,x)=>s+x,0);
-  return {integral, coberto, exp, it, ct, lancado: exp ? it-ct : it};
+  const integral=zeros(), coberto=zeros(), sai=zeros();
+  for (const e of (LIVE.equipe||[])) eqMeses(e,ano).forEach((m,i)=>{ if(!m) return; integral[i]+=m.v; coberto[i]+=eqCoberto(m); sai[i]+=eqSai(m); });
+  const t=a=>a.reduce((s,x)=>s+x,0), it=t(integral), ct=t(coberto), st=t(sai);
+  return {integral, coberto, sai, it, ct, st, lancado: it-st};
 }
-/* Contratos → Planejamento: só a receita líquida de projetos e serviços contratados (o que a empresa fatura para si).
-   Bolsas, equipamentos, software, custeio e custos de execução ficam fora. Ver pfLiquida em portfolio.js. */
+/* Contratos → Planejamento: só a receita líquida (soma das margens, pfLiquida). Dinheiro entra sempre, pela vigência.
+   Benefício entra junto com a despesa dele, ou os dois saem (benExp). Bolsa: vale o que o time alocado usa, nos mesmos meses do custo; o que sobra da verba é saldo a usar. */
+const contaDespBen = canal => { const cs=B.contas.filter(c=>grupoPapel(c.g)==="cmv"); return (cs.find(c=>/licen|infra|software/i.test(c.n)) || cs.find(c=>c.id===(canal||{}).cmv) || cs[0] || B.contas.find(c=>grupoPapel(c.g)==="fixa") || {}).id || null; };
 function ctContratos(ano){
   if (LIVE.projetos==null || LIVE.servicos==null) return [];
+  const soma=a=>a.reduce((s,v)=>s+v,0);
   return pfItens(true).filter(x=>x.tipo==="ativo" && !["proposta","cancelado"].includes(x.d.status)).map(x=>{
-    const q=pfLiquida(x.f, x.valor, x.serv), bruto=pfReceitaAno(x,ano), k=x.valor?q.v/x.valor:0, m=(bruto||zeros()).map(v=>v*k);
+    const q=pfLiquida(x.f, x.valor, x.serv), bruto=pfReceitaAno(x,ano), parte=t=>(bruto||zeros()).map(v=>x.valor?v*t/x.valor:0);
+    const outros=q.benL.filter(b=>b.k!=="A"), verba=(q.benL.find(b=>b.k==="A")||{v:0}).v, bol=eqBolsa(x.id), bolsa=zeros();
+    if (verba) for (const e of (LIVE.equipe||[])) eqMeses(e,ano).forEach((m,i)=>{ if (m && m.alvo===x.id) bolsa[i]+=eqCoberto(m); });
+    const din=parte(q.din), benO=parte(outros.reduce((s,b)=>s+b.v,0)), despO=parte(outros.reduce((s,b)=>s+b.desp,0)), exp=benExp(x.d);
+    const ben=benO.map((v,i)=>v+bolsa[i]), desp=despO.map((v,i)=>v+bolsa[i]), m=din.map((v,i)=>v+(exp?0:ben[i]));
     const canal=CANAIS.find(c=>c.id===x.d.linha) || CANAIS.find(c=>c.id===(x.serv?linhaServico():linhaProjeto()));
-    return {x, q, semVig:!bruto, m, ano:m.reduce((s,v)=>s+v,0), conta:(canal||{}).receita||null}; });
+    return {x, q, exp, semVig:!bruto, din, ben, desp, despO, m, dinAno:soma(din), benAno:soma(ben), despAno:soma(desp), ano:soma(m), saldoBolsa:Math.max(0,verba-bol.custo*bol.f), conta:(canal||{}).receita||null, contaDesp:contaDespBen(canal)}; });
 }
 function ctPlanAno(ano){
-  const out={};
-  for (const c of ctContratos(ano)) if (c.conta && c.ano){ const v=(out[c.conta] ||= zeros()); c.m.forEach((x,i)=>v[i]+=x); }
-  return out;
+  const rec={}, ben={}, desp=[], add=(o,k,m)=>{ const v=(o[k] ||= zeros()); m.forEach((x,i)=>v[i]+=x); };
+  for (const c of ctContratos(ano)) if (c.conta){
+    if (c.ano) add(rec, c.conta, c.m);
+    if (!c.exp && c.benAno) add(ben, c.conta, c.ben);
+    if (!c.exp && c.contaDesp && c.despO.some(Boolean)) desp.push({conta:c.contaDesp, rev:c.conta, m:c.despO}); }
+  return {rec, ben, desp};
 }
 const grupoPapel = g => ((CFG.estrutura.grupos.find(x=>x.id===g))||{}).papel;
 const recOperacionais = () => { const ids = CANAIS.map(c=>c.receita); return ids.length ? ids : B.contas.filter(c=>grupoPapel(c.g)==="receita" && !c.naoOperacional).map(c=>c.id); };
@@ -149,7 +159,7 @@ function planYear(ano){
   const avg = id => W.length ? W.reduce((s,p)=>s+p.R[id][p.i],0)/W.length : 0;
   const last = id => W.length ? W[W.length-1].R[id][W[W.length-1].i] : 0;
   const prevYear = realYear(ano-1);
-  const EQP = eqPlanAno(ano), CTR = ctPlanAno(ano);
+  const EQP = eqPlanAno(ano), {rec:CTR, ben:CTB, desp:CTD} = ctPlanAno(ano), benIn={};
   const methodOf = id => contaCfg(ano,id).metodo || (EQP[id] ? "equipe" : CTR[id] ? "contratos" : orcBase ? "planilha" : defMetodo(id));
   const lastIdx = W.length ? (W[W.length-1].y-(ano-1))*12 + W[W.length-1].i : 11;
   const steps = i => (i+12) - lastIdx;
@@ -164,14 +174,17 @@ function planYear(ano){
     else if (met==="pct"){
       const refs=PCT_REF(id).filter(r=>CONTA[r]); const num=W.reduce((s,p)=>s+p.R[id][p.i],0), den=W.reduce((s,p)=>s+refs.reduce((t,r)=>t+p.R[r][p.i],0),0);
       const pct = cfg.pct!=null && cfg.pct!=="" ? (+cfg.pct)/100 : (den?num/den:0); meta[id]={pct};
-      v = zeros().map((_,i)=>pct*refs.reduce((t,r)=>t+(out[r]?out[r][i]:0),0));
+      v = zeros().map((_,i)=>pct*refs.reduce((t,r)=>t+(out[r]?out[r][i]:0)-(benIn[r]?benIn[r][i]:0),0));   // imposto e custo em % não incidem sobre benefício
     }
     else if (met==="equipe") v = (EQP[id]||zeros()).slice();
     else if (met==="contratos") v = (CTR[id]||zeros()).slice();
     else if (met==="fixo") v = zeros().map(()=>+cfg.fixo||0);
     else v = zeros();
+    // despesa dos benefícios incluídos (equipamento, software, custeio): só quando a receita deles também entrou
+    for (const d of CTD) if (d.conta===id && (meta[d.rev]||{}).met==="contratos") v=v.map((x,i)=>x+d.m[i]);
     const aj=(+cfg.ajuste||0)/100; if (aj) v=v.map(x=>x*(1+aj));
     const ov=cfg.ov||{}; v=v.map((x,i)=>ov[i]!=null&&ov[i]!=="" ? +ov[i] : x);
+    if (met==="contratos" && CTB[id]) benIn[id]=CTB[id].map((x,i)=>ov[i]!=null&&ov[i]!=="" ? 0 : x*(1+aj));
     out[id]=v.map(r2); meta[id]=Object.assign(meta[id]||{}, {met, man:Object.keys(ov).length, aj:cfg.ajuste||0});
   }
   return (_planCache[key] = {P:out, meta, W, orcBase:!!orcBase});
