@@ -874,7 +874,7 @@ const r2 = v => Math.round((+v||0)*100)/100;
 const zeros = () => Array(12).fill(0);
 const METODOS = [["media","Média da janela"],["sazonal","Mesmo mês do ano anterior"],["ultimo","Último mês realizado"],["pct","% da receita"],["fixo","Valor fixo mensal"],["contratos","Contratos: receita líquida (automático)"],["equipe","Equipe (automático)"],["zero","Zerado"]];
 /* Equipe → Planejamento: todo o time entra no orçamento pela conta de cada pessoa (custo integral).
-   Cada pessoa tem um período total e períodos em projeto; com "expurgar" ligado, os meses cobertos por projeto saem do orçamento. */
+   Cada pessoa tem um período total e períodos em projeto; com "expurgar" ligado, sai do orçamento só o custo pago pelas bolsas dos projetos. */
 const EQ_FIXAS = ["Despesa fixa","A2 · Equipe"];
 const eqYm = d => d ? (+d.slice(0,4))*12 + (+d.slice(5,7)-1) : null;
 function eqPeriodos(e){
@@ -891,23 +891,38 @@ function eqContaPadrao(e){
   const bol = /bolsa/i.test((e.rubrica||"")+" "+(e.funcao||"")) ? fx.find(c=>/bolsa/i.test(c.n)) : null;
   return (dir || bol || fx.find(c=>/sal[aá]rio/i.test(c.n)) || fx[0] || {}).id || null;
 }
-/* 12 meses do ano: null fora do período da pessoa; senão {v, alvo} (alvo = projeto ou serviço do mês, ou "estrutura"; prj = coberto por projeto). Time de serviço não é expurgado: quem paga é a receita do contrato */
+/* 12 meses do ano: null fora do período da pessoa; senão {v, alvo} (alvo = projeto ou serviço do mês, ou "estrutura"; prj = está em projeto; quanto a bolsa paga vem de eqBolsa). Time de serviço não é expurgado: quem paga é a receita do contrato */
 function eqMeses(e, ano){
   const a=eqYm(e.inicio), b=eqYm(e.fim), ps=eqPeriodos(e);
   return Array.from({length:12},(_,i)=>{ const k=ano*12+i; if (!((a==null||k>=a) && (b==null||k<=b))) return null;
     const p=ps.find(p=>{ const x=eqYm(p.inicio||e.inicio), y=eqYm(p.fim||e.fim); return (x==null||k>=x) && (y==null||k<=y); });
     return {v:+e.mensal||0, alvo:p?p.alvo:"estrutura", prj:!!p && p.tipo!=="servico"}; });
 }
+/* Quanto do time de um projeto a bolsa paga (0 a 1): verba da rubrica A ÷ custo do time no projeto inteiro.
+   Contrato direto (C) não paga bolsa: o time dele fica no orçamento, porque a receita entra cheia. O que passa da verba também fica. */
+let _bolKey=null, _bol={};
+function eqBolsa(id){
+  const key=(LIVE.eqVer||0)+"|"+(LIVE.ctVer||0);
+  if (key!==_bolKey){ _bolKey=key; _bol={}; }
+  if (_bol[id]) return _bol[id];
+  const p=(LIVE.projetos||[]).find(x=>x.id===id); if (!p) return {verba:0, custo:0, f:0};
+  const fi=p.ficha||{}, A=pfCalc(fi,+p.valor||0).R.find(r=>r.k==="A"), verba = fi.arq==="C" ? 0 : A.m+A.n;
+  let a=null, b=null;
+  for (const e of (LIVE.equipe||[])) for (const q of eqPeriodos(e)) if (q.alvo===id){ const x=eqYm(q.inicio||e.inicio||p.inicio), y=eqYm(q.fim||e.fim||p.fim); if (x!=null) a=a==null?x:Math.min(a,x); if (y!=null) b=b==null?y:Math.max(b,y); }
+  let custo=0; if (a!=null) for (let k=a; k<=Math.min(b??a+11, a+119); k++) custo+=custoTimeMes(id,k);
+  return (_bol[id] = {verba, custo, f: custo>0 ? Math.min(1, verba/custo) : 0});
+}
+const eqCoberto = m => m && m.prj ? m.v*eqBolsa(m.alvo).f : 0;
 function eqPlanAno(ano, exp=eqExpurga()){
   const out = {};
   for (const e of (LIVE.equipe||[])){ const id=eqContaPadrao(e); if (!id) continue; const ms=eqMeses(e,ano), v=(out[id] ||= zeros());
-    ms.forEach((m,i)=>{ if (m && !(exp && m.prj)) v[i] += m.v; }); }
+    ms.forEach((m,i)=>{ if (m) v[i] += m.v - (exp ? eqCoberto(m) : 0); }); }
   for (const id of Object.keys(out)) if (!out[id].some(Boolean)) delete out[id];
   return out;
 }
 function eqResumoAno(ano){
   const integral=zeros(), coberto=zeros();
-  for (const e of (LIVE.equipe||[])) eqMeses(e,ano).forEach((m,i)=>{ if(!m) return; integral[i]+=m.v; if(m.prj) coberto[i]+=m.v; });
+  for (const e of (LIVE.equipe||[])) eqMeses(e,ano).forEach((m,i)=>{ if(!m) return; integral[i]+=m.v; coberto[i]+=eqCoberto(m); });
   const exp=eqExpurga(), it=integral.reduce((s,x)=>s+x,0), ct=coberto.reduce((s,x)=>s+x,0);
   return {integral, coberto, exp, it, ct, lancado: exp ? it-ct : it};
 }
@@ -1083,12 +1098,15 @@ V.orcamento = () => {
   ${(()=>{ const R=eqResumoAno(ANO); if(!R.it) return ""; const ro2=readOnly()||!LIVE.db;
     const k=(l,v,sub)=>`<div class="panel kpi"><span class="lab">${l}</span><span class="val">${v}</span><span class="sub">${sub}</span></div>`;
     return `<section class="panel"><h2>Equipe no orçamento <small>vem de Portfólio › Equipe · ${ANO}</small></h2>
-      <div class="actions" style="align-items:center">${ro2?`<span class="pill ${R.exp?"p-fav":"p-ate"}">${R.exp?"Expurgo ligado":"Custo integral"}</span>`:`<button class="btn sm ${R.exp?"pri":""}" id="eqExp" aria-pressed="${R.exp}">${R.exp?"Expurgo ligado: só meses fora de projeto":"Expurgo desligado: custo integral do time"}</button>`}<span class="dim" style="font-size:12px">Ligue para retirar do orçamento o custo coberto por projetos; desligue para simular o custo integral.</span></div>
-      <section class="grid g3" style="margin-top:8px">${k("Custo integral do time", brlK(R.it), `${(LIVE.equipe||[]).length} pessoas no cadastro`)}${k("Coberto por projetos", brlK(R.ct), R.it?`${pc(R.ct/R.it,0)} do custo do time`:"")}${k("Lançado no orçamento", brlK(R.lancado), R.exp?"só meses fora de projeto":"custo integral")}</section>
+      <div class="actions" style="align-items:center">${ro2?`<span class="pill ${R.exp?"p-fav":"p-ate"}">${R.exp?"Expurgo ligado":"Custo integral"}</span>`:`<button class="btn sm ${R.exp?"pri":""}" id="eqExp" aria-pressed="${R.exp}">${R.exp?"Expurgo ligado: sem o custo pago por bolsas":"Expurgo desligado: custo integral do time"}</button>`}<span class="dim" style="font-size:12px">Ligue para retirar do orçamento o custo do time pago pelas bolsas dos projetos; desligue para simular o custo integral.</span></div>
+      <section class="grid g3" style="margin-top:8px">${k("Custo integral do time", brlK(R.it), `${(LIVE.equipe||[]).length} pessoas no cadastro`)}${k("Pago por bolsas", brlK(R.ct), R.it?`${pc(R.ct/R.it,0)} do custo do time`:"")}${k("Lançado no orçamento", brlK(R.lancado), R.exp?"sem o custo pago por bolsas":"custo integral")}</section>
       <div class="tw"><table><thead><tr><th style="text-align:left">R$</th>${M.map(m=>`<th>${m}</th>`).join("")}<th>Ano</th></tr></thead><tbody>
         <tr><td style="text-align:left">Custo integral</td>${R.integral.map(v=>`<td>${brlK(v)}</td>`).join("")}<td>${brlK(R.it)}</td></tr>
-        <tr><td style="text-align:left">(-) Coberto por projetos</td>${R.coberto.map(v=>`<td class="dim">${brlK(v)}</td>`).join("")}<td class="dim">${brlK(R.ct)}</td></tr>
+        <tr><td style="text-align:left">(-) Pago por bolsas dos projetos</td>${R.coberto.map(v=>`<td class="dim">${brlK(v)}</td>`).join("")}<td class="dim">${brlK(R.ct)}</td></tr>
         <tr class="tot"><td style="text-align:left">No orçamento</td>${R.integral.map((v,i)=>`<td>${brlK(R.exp?v-R.coberto[i]:v)}</td>`).join("")}<td>${brlK(R.lancado)}</td></tr></tbody></table></div>
+      ${(()=>{ const ids=[...new Set((LIVE.equipe||[]).flatMap(e=>eqMeses(e,ANO).filter(m=>m&&m.prj).map(m=>m.alvo)))]; if(!ids.length) return "";
+        return `<details style="margin-top:8px"><summary class="dim" style="cursor:pointer">Quanto cada projeto paga do time</summary><div class="tw"><table><thead><tr><th>Projeto</th><th>Verba de bolsas</th><th>Custo do time no projeto</th><th>Pago por bolsas</th><th>Fica com a empresa</th></tr></thead><tbody>${ids.map(id=>{ const q=eqBolsa(id); return `<tr><td>${esc(nomeAlvo(id))}</td><td>${q.verba?brlK(q.verba):"—"}</td><td>${brlK(q.custo)}</td><td>${brlK(q.custo*q.f)}</td><td>${brlK(q.custo*(1-q.f))}</td></tr>`; }).join("")}</tbody></table></div>
+        <p class="src">Valores do projeto inteiro. A verba vem da rubrica Bolsas da equipe, na viabilidade. Em contrato direto, o time fica no orçamento porque a receita entra cheia.</p></details>`; })()}
       <p class="src">As contas com método “Equipe (automático)” recebem esses valores. Edite pessoas, custos e períodos em projeto em <a href="#portfolio">Portfólio › Equipe</a>.</p></section>`; })()}
   ${(()=>{ const C=ctContratos(ANO).filter(c=>c.ano||(c.x.valor&&c.q.pend)||(c.semVig&&c.q.v)); if(!C.length) return ""; const t=f=>sum(C.map(f));
     const fora=CANAIS.filter(c=>C.some(x=>x.conta===c.receita&&x.ano)&&(meta[c.receita]||{}).met!=="contratos");
@@ -2786,16 +2804,16 @@ V.portfolio = () => {
     const tudo = ps.length===1 && !(ps[0].inicio && ps[0].inicio!==e.inicio) && !(ps[0].fim && ps[0].fim!==e.fim);
     return ps.map(p=>`${esc(prjNome(p.alvo))} <span class="dim">${pfVig(p.inicio||e.inicio,p.fim||e.fim)}</span>`).join("<br>") + (tudo?"":`<br><span class="dim">Estrutura no restante</span>`); };
   const eqR = eqResumoAno(ano);
-  const expBtn = id => ro ? `<span class="pill ${eqR.exp?"p-fav":"p-ate"}">${eqR.exp?"Expurgo ligado":"Custo integral"}</span>` : `<button class="btn sm ${eqR.exp?"pri":""}" id="${id}" aria-pressed="${eqR.exp}" title="Liga/desliga a retirada, do orçamento, dos meses em que a pessoa está coberta por projeto">${eqR.exp?"Expurgo ligado: só meses fora de projeto":"Expurgo desligado: custo integral do time"}</button>`;
+  const expBtn = id => ro ? `<span class="pill ${eqR.exp?"p-fav":"p-ate"}">${eqR.exp?"Expurgo ligado":"Custo integral"}</span>` : `<button class="btn sm ${eqR.exp?"pri":""}" id="${id}" aria-pressed="${eqR.exp}" title="Liga/desliga a retirada, do orçamento, do custo do time pago pelas bolsas dos projetos">${eqR.exp?"Expurgo ligado: sem o custo pago por bolsas":"Expurgo desligado: custo integral do time"}</button>`;
   const eqTri = [0,1,2,3].map(q=>sum(EQ.map(e=>tri(e)[q])));
   const eqTab = EQ.length ? `<div class="tw"><table><thead><tr><th style="text-align:left">Pessoa</th><th style="text-align:left">Função</th><th style="text-align:left">Alocação</th><th style="text-align:left">Rubrica</th><th style="text-align:left">Planejamento</th><th>R$/mês</th><th>Período</th>${[1,2,3,4].map(q=>`<th>${q}T${String(ano).slice(2)}</th>`).join("")}<th>Total ${ano}</th><th></th></tr></thead><tbody>
-      ${eqOrd.map(e=>{ const t=tri(e); return `<tr><td style="text-align:left"><b>${esc(e.pessoa)}</b></td><td style="text-align:left">${esc(e.funcao||"")}</td><td style="text-align:left;font-size:12px">${alocTxt(e)}</td><td style="text-align:left">${esc(e.rubrica||"")}</td><td style="text-align:left;font-size:12px">${esc((CONTA[eqContaPadrao(e)]||{}).n||"sem conta")}${(()=>{ const n=eqMeses(e,ano).filter(m=>m&&m.prj).length; return n?`<div class="dim">${n} ${n===1?"mês":"meses"} em projeto${eqR.exp?" (expurgado)":""}</div>`:""; })()}</td>
+      ${eqOrd.map(e=>{ const t=tri(e); return `<tr><td style="text-align:left"><b>${esc(e.pessoa)}</b></td><td style="text-align:left">${esc(e.funcao||"")}</td><td style="text-align:left;font-size:12px">${alocTxt(e)}</td><td style="text-align:left">${esc(e.rubrica||"")}</td><td style="text-align:left;font-size:12px">${esc((CONTA[eqContaPadrao(e)]||{}).n||"sem conta")}${(()=>{ const n=eqMeses(e,ano).filter(m=>m&&m.prj).length; return n?`<div class="dim">${n} ${n===1?"mês":"meses"} em projeto</div>`:""; })()}</td>
         <td>${brl(pfN(e.mensal))}${e.estimado?`<span class="dim" title="custo estimado, a ajustar">*</span>`:""}</td><td>${pfVig(e.inicio,e.fim).replace("? – ?","contínuo")}</td>${t.map(v=>`<td>${v?brlK(v):"—"}</td>`).join("")}<td><b>${brlK(sum(t))}</b></td>
         <td>${ro?"":`<button class="linkbtn" data-pfee="${e.id}">editar</button> <button class="linkbtn danger" data-pfed="${e.id}">excluir</button>`}</td></tr>`; }).join("")}
       <tr class="tot"><td colspan="5" style="text-align:left">Custo do time · ${EQ.length} pessoa${EQ.length===1?"":"s"}</td><td>${brlK(sum(EQ.filter(e=>pfEqMensalAno(e,ano).some(Boolean)).map(e=>pfN(e.mensal))))}<span class="dim">/mês</span></td><td></td>${eqTri.map(v=>`<td>${brlK(v)}</td>`).join("")}<td>${brlK(sum(eqTri))}</td><td></td></tr>
     </tbody></table></div>
-    <div class="actions" style="align-items:center">${expBtn("eqExp2")}<span style="font-size:13px">No <a href="#orcamento">Planejamento de ${ano}</a>: custo integral ${brlK(eqR.it)} · coberto por projetos ${brlK(eqR.ct)} · <b>lançado ${brlK(eqR.lancado)}</b></span></div>
-    <p class="src">* custo estimado, a ajustar. Valores por trimestre do ano selecionado, pelo período total de cada pessoa. Todo o time entra no orçamento pela conta indicada; com o expurgo ligado, os meses em projeto saem do orçamento (são pagos pelo projeto).</p>` : `<div class="empty">Nenhuma pessoa alocada. Use “Adicionar pessoa” para montar o time por projeto.</div>`;
+    <div class="actions" style="align-items:center">${expBtn("eqExp2")}<span style="font-size:13px">No <a href="#orcamento">Planejamento de ${ano}</a>: custo integral ${brlK(eqR.it)} · pago por bolsas ${brlK(eqR.ct)} · <b>lançado ${brlK(eqR.lancado)}</b></span></div>
+    <p class="src">* custo estimado, a ajustar. Valores por trimestre do ano selecionado, pelo período total de cada pessoa. Todo o time entra no orçamento pela conta indicada; com o expurgo ligado, sai do orçamento só a parte paga pelas bolsas de cada projeto.</p>` : `<div class="empty">Nenhuma pessoa alocada. Use “Adicionar pessoa” para montar o time por projeto.</div>`;
   return head_ + `${liveBanner()}
   <section class="grid g4">
     ${kpi("Carteira ativa", brlK(vAt), `${at.filter(x=>!x.serv).length} projeto(s) · ${at.filter(x=>x.serv).length} serviço(s)`)}
@@ -2942,7 +2960,7 @@ function pfEqForm(e, alvoD){
       inicio:$("peI").value||null, fim:$("peE").value||null, estimado:$("peS").checked, periodos, alvo:(periodos[0]||{}).alvo||"estrutura", atualizadoEm:Date.now(), atualizadoPor:LIVE.me}; if(!d.pessoa) return; box.innerHTML="";
     if (e.id) write(()=>LIVE.db.doc("equipe/"+e.id).set({...e, ...d}), "Pessoa salva."); else write(()=>LIVE.db.collection("equipe").add({...d, criadoEm:Date.now(), criadoPor:LIVE.me}), "Pessoa adicionada."); };
 }
-const eqToggle = () => pfSaveDoc({expurgarProjetos: !eqExpurga()}, eqExpurga() ? "Expurgo desligado: orçamento com custo integral do time." : "Expurgo ligado: meses em projeto fora do orçamento.");
+const eqToggle = () => pfSaveDoc({expurgarProjetos: !eqExpurga()}, eqExpurga() ? "Expurgo desligado: orçamento com custo integral do time." : "Expurgo ligado: custo pago por bolsas fora do orçamento.");
 function bindPortfolio(){
   const main=document.getElementById("main"), $=id=>document.getElementById(id);
   const as=$("pfAno"); if(as) as.onchange=()=>{ ui6.pfAno=+as.value; store.set("pfAno",ui6.pfAno); rerenderKeep(); };
