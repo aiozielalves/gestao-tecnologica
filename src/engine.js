@@ -32,7 +32,7 @@ const r2 = v => Math.round((+v||0)*100)/100;
 const zeros = () => Array(12).fill(0);
 const METODOS = [["media","Média da janela"],["sazonal","Mesmo mês do ano anterior"],["ultimo","Último mês realizado"],["pct","% da receita"],["fixo","Valor fixo mensal"],["contratos","Contratos: receita líquida (automático)"],["equipe","Equipe (automático)"],["zero","Zerado"]];
 /* Equipe → Planejamento: todo o time entra no orçamento pela conta de cada pessoa (custo integral).
-   Cada pessoa tem um período total e períodos em projeto; com "expurgar" ligado, os meses cobertos por projeto saem do orçamento. */
+   Cada pessoa tem um período total e períodos em projeto; com "expurgar" ligado, sai do orçamento só o custo pago pelas bolsas dos projetos. */
 const EQ_FIXAS = ["Despesa fixa","A2 · Equipe"];
 const eqYm = d => d ? (+d.slice(0,4))*12 + (+d.slice(5,7)-1) : null;
 function eqPeriodos(e){
@@ -49,23 +49,38 @@ function eqContaPadrao(e){
   const bol = /bolsa/i.test((e.rubrica||"")+" "+(e.funcao||"")) ? fx.find(c=>/bolsa/i.test(c.n)) : null;
   return (dir || bol || fx.find(c=>/sal[aá]rio/i.test(c.n)) || fx[0] || {}).id || null;
 }
-/* 12 meses do ano: null fora do período da pessoa; senão {v, alvo} (alvo = projeto ou serviço do mês, ou "estrutura"; prj = coberto por projeto). Time de serviço não é expurgado: quem paga é a receita do contrato */
+/* 12 meses do ano: null fora do período da pessoa; senão {v, alvo} (alvo = projeto ou serviço do mês, ou "estrutura"; prj = está em projeto; quanto a bolsa paga vem de eqBolsa). Time de serviço não é expurgado: quem paga é a receita do contrato */
 function eqMeses(e, ano){
   const a=eqYm(e.inicio), b=eqYm(e.fim), ps=eqPeriodos(e);
   return Array.from({length:12},(_,i)=>{ const k=ano*12+i; if (!((a==null||k>=a) && (b==null||k<=b))) return null;
     const p=ps.find(p=>{ const x=eqYm(p.inicio||e.inicio), y=eqYm(p.fim||e.fim); return (x==null||k>=x) && (y==null||k<=y); });
     return {v:+e.mensal||0, alvo:p?p.alvo:"estrutura", prj:!!p && p.tipo!=="servico"}; });
 }
+/* Quanto do time de um projeto a bolsa paga (0 a 1): verba da rubrica A ÷ custo do time no projeto inteiro.
+   Contrato direto (C) não paga bolsa: o time dele fica no orçamento, porque a receita entra cheia. O que passa da verba também fica. */
+let _bolKey=null, _bol={};
+function eqBolsa(id){
+  const key=(LIVE.eqVer||0)+"|"+(LIVE.ctVer||0);
+  if (key!==_bolKey){ _bolKey=key; _bol={}; }
+  if (_bol[id]) return _bol[id];
+  const p=(LIVE.projetos||[]).find(x=>x.id===id); if (!p) return {verba:0, custo:0, f:0};
+  const fi=p.ficha||{}, A=pfCalc(fi,+p.valor||0).R.find(r=>r.k==="A"), verba = fi.arq==="C" ? 0 : A.m+A.n;
+  let a=null, b=null;
+  for (const e of (LIVE.equipe||[])) for (const q of eqPeriodos(e)) if (q.alvo===id){ const x=eqYm(q.inicio||e.inicio||p.inicio), y=eqYm(q.fim||e.fim||p.fim); if (x!=null) a=a==null?x:Math.min(a,x); if (y!=null) b=b==null?y:Math.max(b,y); }
+  let custo=0; if (a!=null) for (let k=a; k<=Math.min(b??a+11, a+119); k++) custo+=custoTimeMes(id,k);
+  return (_bol[id] = {verba, custo, f: custo>0 ? Math.min(1, verba/custo) : 0});
+}
+const eqCoberto = m => m && m.prj ? m.v*eqBolsa(m.alvo).f : 0;
 function eqPlanAno(ano, exp=eqExpurga()){
   const out = {};
   for (const e of (LIVE.equipe||[])){ const id=eqContaPadrao(e); if (!id) continue; const ms=eqMeses(e,ano), v=(out[id] ||= zeros());
-    ms.forEach((m,i)=>{ if (m && !(exp && m.prj)) v[i] += m.v; }); }
+    ms.forEach((m,i)=>{ if (m) v[i] += m.v - (exp ? eqCoberto(m) : 0); }); }
   for (const id of Object.keys(out)) if (!out[id].some(Boolean)) delete out[id];
   return out;
 }
 function eqResumoAno(ano){
   const integral=zeros(), coberto=zeros();
-  for (const e of (LIVE.equipe||[])) eqMeses(e,ano).forEach((m,i)=>{ if(!m) return; integral[i]+=m.v; if(m.prj) coberto[i]+=m.v; });
+  for (const e of (LIVE.equipe||[])) eqMeses(e,ano).forEach((m,i)=>{ if(!m) return; integral[i]+=m.v; coberto[i]+=eqCoberto(m); });
   const exp=eqExpurga(), it=integral.reduce((s,x)=>s+x,0), ct=coberto.reduce((s,x)=>s+x,0);
   return {integral, coberto, exp, it, ct, lancado: exp ? it-ct : it};
 }
