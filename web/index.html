@@ -233,6 +233,28 @@ tr.off td{opacity:.5}
 @media (max-width:480px){.g4{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:no-preference){.view{animation:fade .18s ease-out}}
 @keyframes fade{from{opacity:.4}to{opacity:1}}
+.gt{position:relative;height:22px;min-width:240px}
+.gth{height:16px;font:500 11px var(--f-body);color:var(--muted);text-transform:none;letter-spacing:0}
+.gth span{position:absolute;white-space:nowrap;padding-left:3px}
+.gtl{position:absolute;top:0;bottom:0;border-left:1px solid var(--line)}
+.gthj{position:absolute;top:-3px;bottom:-3px;border-left:2px solid var(--fg);opacity:.55}
+.gtb{position:absolute;top:4px;height:14px;border-radius:4px;background:color-mix(in srgb,var(--accent) 38%,var(--surface));overflow:hidden}
+.gtb b{display:block;height:100%;background:var(--accent)}
+.gtb.cheia{background:var(--accent)}
+.gtb.neg{background:transparent;border:1.5px dashed var(--accent)}
+.gtb.ok,.gtb.ok b{background:var(--good)}
+.gtb.atr{background:color-mix(in srgb,var(--bad) 35%,var(--surface))}.gtb.atr b{background:var(--bad)}
+.gtsem{position:absolute;left:4px;top:3px;font-size:12px;color:var(--muted)}
+th.gtd,td.gtd{width:34%;text-align:left}
+table.gtt th{white-space:normal;vertical-align:bottom}
+table.gtt td:first-child{white-space:normal;min-width:150px}
+table.gtt .gt{min-width:210px}
+table.gtt .pill{white-space:normal}
+.arqrow{display:grid;grid-template-columns:minmax(130px,190px) minmax(0,1fr) minmax(130px,auto);gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.arqrow:first-child{border-top:0}
+.arqbar{display:flex;gap:2px;height:20px}.arqbar i{display:block;border-radius:4px;min-width:3px}
+.arqrow .r{text-align:right;font-size:13px}
+@media(max-width:700px){.arqrow{grid-template-columns:minmax(0,1fr)}.arqrow .r{text-align:left}}
 </style>
 
 <style>#gnGate{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto}
@@ -271,7 +293,7 @@ tr.off td{opacity:.5}
       <a href="#vendas">Funil de vendas</a>
       <a href="#projetos">Projetos</a>
       <a href="#servicos">Serviços</a>
-      <a href="#canais" id="navCanais">Linhas de receita</a>
+      <a href="#canais" id="navCanais">Receita geral</a>
     </div>
     <div class="navgrp nav"><h6>Orçamento</h6>
       <a href="#orcamento">Planejamento</a>
@@ -409,8 +431,8 @@ V.dre = () => {
       rows+=`<tr class="${tot?"tot":sub?"sub":""}"><td>${esc(x.l)}</td>${vv.map((v,i)=>`<td class="${sh(i)?"":"dim"}">${sh(i)?(isPct(x.l)?pc(v):brlK(v)):"—"}</td>`).join("")}<td>${isPct(x.l)?"":brlK(mode==="orc"?sum(vv):acum(vv,11))}</td></tr>`;
     }
   });
-  const thead = mode==="mes" ? `<tr><th>Linha do DRE</th><th>Real ${M[mes]}</th><th>Plano ${M[mes]}</th><th>Desvio R$</th><th>Desvio %</th><th>Farol</th><th style="text-align:left">Leitura / ação sugerida</th><th>Real acum.</th><th>Farol acum.</th></tr>` : `<tr><th>Linha do DRE</th>${M.map(m=>`<th>${m}</th>`).join("")}<th>Ano</th></tr>`;
-  return head(`Demonstrativo de resultado (DRE) — ${ANO}`, "Realizado × orçado por linha, com farol automático. Os limites são editáveis e recalculam tudo na hora.", `<div class="ctl"><div class="seg" role="group" aria-label="Visão"><button id="mMes" aria-pressed="${mode==="mes"}" ${lastClosed<0?"disabled":""}>Mês</button><button id="mAno" aria-pressed="${mode==="ano"}" ${lastClosed<0?"disabled":""}>Realizado no ano</button><button id="mOrc" aria-pressed="${mode==="orc"}">Orçado no ano</button></div>${mode==="mes"?mesSel():`<div class="ctl">${anoSel()}</div>`}</div>`) +
+  const thead = mode==="mes" ? `<tr><th>Linha do DRE</th><th>Realizado ${M[mes]}</th><th>Planejado ${M[mes]}</th><th>Desvio R$</th><th>Desvio %</th><th>Farol</th><th style="text-align:left">Leitura / ação sugerida</th><th>Real acum.</th><th>Farol acum.</th></tr>` : `<tr><th>Linha do DRE</th>${M.map(m=>`<th>${m}</th>`).join("")}<th>Ano</th></tr>`;
+  return head(`Demonstrativo de resultado (DRE) — ${ANO}`, "Planejado × realizado por linha, com farol automático. Os limites são editáveis e recalculam tudo na hora.", `<div class="ctl"><div class="seg" role="group" aria-label="Visão"><button id="mMes" aria-pressed="${mode==="mes"}" ${lastClosed<0?"disabled":""}>Mês</button><button id="mAno" aria-pressed="${mode==="ano"}" ${lastClosed<0?"disabled":""}>Realizado no ano</button><button id="mOrc" aria-pressed="${mode==="orc"}">Planejado no ano</button></div>${mode==="mes"?mesSel():`<div class="ctl">${anoSel()}</div>`}</div>`) +
   (mode==="mes"?avisoParcial():"") +
   `<section class="panel"><h2>Parâmetros do farol</h2>
     <div class="ctl" style="gap:16px">
@@ -423,12 +445,11 @@ V.dre = () => {
     <div class="legend">${pill({k:"fav",t:"Favorável"})}${pill({k:"med",t:"Na média"})}${pill({k:"ate",t:"Atenção"})}${pill({k:"cri",t:"Crítico"})}<span>Desvios abaixo do mínimo relevante não são sinalizados. Acumulado considera só meses fechados.</span></div>
   </section>
   <section class="panel"><div class="tw"><table><thead>${thead}</thead><tbody>${rows}</tbody></table></div>
-  <p class="src">Realizado e orçado calculados conta a conta (módulos Realização e Planejamento), agrupados pelo papel de cada centro de custo (Configurações).</p></section>`;
+  <p class="src">Realizado e planejado calculados conta a conta (módulos Realização e Planejamento), agrupados pelo papel de cada centro de custo (Configurações).</p></section>`;
 };
 
-V.canais = () => {
-  if (lastClosed<0) return semRealizado("Linhas de receita");
-  if (!D.canais.length) return head("Linhas de receita","Nenhuma linha cadastrada.") + `<div class="empty">Cadastre as linhas de receita em <a href="#config">Administração</a>.</div>`;
+function canaisDetalhe(){
+  if (lastClosed<0 || !D.canais.length) return "";
   const C=D.canais, g=(a,k)=>line(a,k).v;
   const tbl = ({ch,linhas:arr}) => `<div class="panel"><h2><span class="dot" style="background:${ch.cor}"></span> DRE ${esc(ch.nome)} <small>${MF[mes]}</small></h2><div class="tw"><table><thead><tr><th>Linha</th><th>${M[mes]}</th><th>% receita</th><th>Ano</th></tr></thead><tbody>${arr.map(x=>isPct(x.l)?`<tr class="sub"><td>${esc(x.l)}</td><td>${pc(x.v[mes])}</td><td></td><td></td></tr>`:`<tr class="${x.l.startsWith("(-)")?"sub":"tot"}"><td>${esc(x.l)}</td><td>${brl(x.v[mes])}</td><td class="dim">${pc(arr[0].v[mes]?x.v[mes]/arr[0].v[mes]:null)}</td><td>${brlK(acum(x.v,11))}</td></tr>`).join("")}</tbody></table></div></div>`;
   const comDed = C.filter(c=>c.linhas.length>6);
@@ -440,8 +461,7 @@ V.canais = () => {
   const seg=x=>{ let segs=x.comp.map((s,i)=>({n:s.n, v:x.rb?s.v/x.rb:0, c:s.cmv?"var(--warn)":`color-mix(in srgb, var(--bad) ${85-i*14}%, var(--surface))`})).filter(s=>s.v>0.002); segs.push({n:"Sobra (margem)", v:x.mc, c:"var(--good)"});
     return `<div class="stk"><div class="stkh"><span><span class="dot" style="background:${x.c.ch.cor}"></span> <b>${esc(x.c.ch.nome)}</b></span><span class="dim">de cada R$ 100 vendidos sobram <b class="${x.mc>=P.mc?"pos":"neg"}">R$ ${nf1.format(x.mc*100)}</b></span></div><div class="stkbar">${segs.map(s=>`<i style="width:${Math.max(0,s.v*100).toFixed(2)}%;background:${s.c}" title="${esc(s.n)}: R$ ${nf1.format(s.v*100)} de cada R$ 100"></i>`).join("")}</div><div class="stkleg">${segs.map(s=>`<span><i style="background:${s.c}"></i>${esc(s.n)} ${nf1.format(s.v*100)}</span>`).join("")}</div></div>`; };
   const sim = big!==best && best.mc>big.mc;
-  return head(`Linhas de receita — ${MF[mes]} ${ANO}`, "Quanto cada linha de receita fatura, quanto custa entregá-la e quanto sobra para pagar a estrutura.", mesSel()) +
-  `<section class="grid g${Math.min(4,R_.length+1)}">
+  return `<h2 style="margin:6px 0 0">Margem por linha de receita <small class="dim">${MF[mes]} ${ANO}</small></h2><div class="actions">${mesSel()}</div><section class="grid g${Math.min(4,R_.length+1)}">
     ${R_.map(x=>`<div class="panel kpi"><span class="lab"><span class="dot" style="background:${x.c.ch.cor}"></span> ${esc(x.c.ch.nome)}</span><span class="val">${brlK(x.rb)}</span><span class="sub">${pc(tot?x.rb/tot:0,0)} das vendas · margem <b>${pc(x.mc)}</b>${x.cresc!=null?` · <span class="${x.cresc>=0?"pos":"neg"}">${x.cresc>=0?"+":""}${pc(x.cresc)}</span> vs média 3 meses`:""}</span><span class="sub">contribuiu ${brlK(x.lb)} (${pc(totLb?x.lb/totLb:0,0)} da margem total)</span></div>`).join("")}
     ${R_.length>1?`<div class="panel kpi"><span class="lab">Todas as linhas</span><span class="val">${brlK(tot)}</span><span class="sub">margem média <b>${pc(tot?totLb/tot:0)}</b> · ${brlK(totLb)} de contribuição</span><span class="sub">no ano: ${brlK(sum(R_.map(x=>x.rbA)))} vendidos</span></div>`:""}
   </section>
@@ -460,7 +480,7 @@ V.canais = () => {
     ${ded.map(c=>`<tr><td>${esc(c.l.replace("(-) ",""))}</td>${c.v.map((v,i)=>`<td class="${closed[i]&&r[i]?"":"dim"}">${closed[i]&&r[i]?pc(v/r[i]):"—"}</td>`).join("")}</tr>`).join("")}
     <tr class="tot"><td>Total</td>${M.map((_,i)=>`<td>${closed[i]&&r[i]?pc(sum(ded.map(c=>c.v[i]))/r[i]):"—"}</td>`).join("")}</tr>
     </tbody></table></div></section>`; }).join("")}`;
-};
+}
 
 V.produtos = () => {
   if (!LIVE.snap) return snapVazio("Cardápio & preços");
@@ -551,7 +571,9 @@ V.caixa = () => {
 const ST = {aberta:["Aberta","ate"], andamento:["Em andamento","med"], resolvida:["Resolvida","fav"]};
 const LIVE = {projetos:null, servicos:null, oport:null, equipe:null, eqVer:0, pfDoc:null, db:null, user:null, me:null, canWrite:null, pend:null, acoes:null, err:null, members:[], lanc:[], imps:[], saipos:{}, planos:{}, planContas:{}, maps:{}, lancVer:0, planVer:0, _pcSub:{}, hist:{}, snap:null, cfgDocs:null, cfgLoaded:false, cfgVer:0, rels:{}, isAdmin:null};
 const ui = {pendFiltro: store.get("pendFiltro","ativas"), editPend:null, editAcao:null, prefill:null, confirm:null};
-const today = () => new Date().toISOString().slice(0,10);
+/* data no fuso do usuário (toISOString é UTC: à noite já seria amanhã) */
+const ymdLocal = d => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+const today = () => ymdLocal(new Date());
 const fmtDate = s => s ? s.split("-").reverse().join("/") : "";
 const isLate = x => x.prazo && x.status!=="resolvida" && x.prazo < today();
 const respSpan = id => id ? `<span data-uid="${esc(id)}">…</span>` : `<span class="dim">sem responsável</span>`;
@@ -597,11 +619,12 @@ function updateCounts(){
   if(!db){ clearTimeout(timer); LIVE.err="nodb"; onLive(); return; }
   if(user){ try{ LIVE.me=await user.id(); }catch(e){} try{ LIVE.canWrite=await user.can("data.write"); }catch(e){} }
   db.collection("pendencias").onSnapshot(s=>{ clearTimeout(timer); LIVE.err=null; LIVE.pend=s.docs.map(d=>({id:d.id,...d.data()})); onLive(); }, e=>{ clearTimeout(timer); LIVE.err=e.code; onLive(); });
-  db.collection("projetos").onSnapshot(s=>{ LIVE.projetos=s.docs.map(d=>({id:d.id,...d.data()})); const a=document.activeElement; if(["projetos","vendas","portfolio"].includes(curRoute()) && !(a&&a.closest&&a.closest("#prjForm,#pfForm"))) rerenderKeep(); }, ()=>{ LIVE.projetos=[]; if(curRoute()==="projetos") rerenderKeep(); });
-  db.collection("oportunidades").onSnapshot(s=>{ LIVE.oport=s.docs.map(d=>({id:d.id,...d.data()})); const a=document.activeElement; if(["vendas","portfolio"].includes(curRoute()) && !(a&&a.closest&&a.closest("#vdForm,#pfForm"))) rerenderKeep(); }, ()=>{ LIVE.oport=[]; if(["vendas","portfolio"].includes(curRoute())) rerenderKeep(); });
-  db.collection("equipe").onSnapshot(s=>{ LIVE.equipe=s.docs.map(d=>({id:d.id,...d.data()})); LIVE.eqVer++; onModel(); const a=document.activeElement; if(curRoute()==="portfolio" && !(a&&a.closest&&a.closest("#pfEqForm,#pfForm,#pfAcaoForm"))) rerenderKeep(); }, ()=>{ LIVE.equipe=[]; });
-  db.collection("portfolio").onSnapshot(s=>{ const d=s.docs.find(x=>x.id==="estrategia"); LIVE.pfDoc=d?d.data():{}; LIVE.eqVer++; onModel(); const a=document.activeElement; if(curRoute()==="portfolio" && !ui6.pfMetaEdit && !(a&&a.closest&&a.closest("#pfEqForm,#pfForm,#pfAcaoForm"))) rerenderKeep(); }, ()=>{ LIVE.pfDoc={}; });
-  db.collection("servicos").onSnapshot(s=>{ LIVE.servicos=s.docs.map(d=>({id:d.id,...d.data()})); const a=document.activeElement; if(curRoute()==="servicos" && !(a&&a.closest&&a.closest("#srvForm"))) rerenderKeep(); }, ()=>{ LIVE.servicos=[]; if(curRoute()==="servicos") rerenderKeep(); });
+  const reR = (...rs) => { if (rs.includes(curRoute()) && !emForm() && !(curRoute()==="portfolio" && ui6.pfPlanoEdit)) rerenderKeep(); };
+  db.collection("projetos").onSnapshot(s=>{ LIVE.projetos=s.docs.map(d=>({id:d.id,...d.data()})); reR("projetos","vendas","portfolio","canais","servicos"); }, ()=>{ LIVE.projetos=[]; reR("projetos","portfolio","canais"); });
+  db.collection("oportunidades").onSnapshot(s=>{ LIVE.oport=s.docs.map(d=>({id:d.id,...d.data()})); reR("vendas","portfolio"); }, ()=>{ LIVE.oport=[]; reR("vendas","portfolio"); });
+  db.collection("equipe").onSnapshot(s=>{ LIVE.equipe=s.docs.map(d=>({id:d.id,...d.data()})); LIVE.eqVer++; onModel(); reR("portfolio","projetos","servicos"); }, ()=>{ LIVE.equipe=[]; });
+  db.collection("portfolio").onSnapshot(s=>{ const d=s.docs.find(x=>x.id==="estrategia"); LIVE.pfDoc=d?d.data():{}; LIVE.eqVer++; onModel(); if(!ui6.pfMetaEdit) reR("portfolio"); }, ()=>{ LIVE.pfDoc={}; });
+  db.collection("servicos").onSnapshot(s=>{ LIVE.servicos=s.docs.map(d=>({id:d.id,...d.data()})); reR("servicos","portfolio","canais"); }, ()=>{ LIVE.servicos=[]; reR("servicos","portfolio","canais"); });
   db.collection("acoes").onSnapshot(s=>{ LIVE.acoes=s.docs.map(d=>({id:d.id,...d.data()})); onLive(); }, e=>{ LIVE.err=e.code; onLive(); });
   const docs = s => s.docs.map(d=>({id:d.id,...d.data()}));
   db.collection("lancamentos").onSnapshot(s=>{ LIVE.lanc=docs(s); LIVE.lancVer++; onModel(); }, e=>{ LIVE.err=e.code; onLive(); });
@@ -644,9 +667,9 @@ function subPlanContas(ano){
 }
 let _mt=null, lastLocalWrite=0;
 function onModel(){ clearTimeout(_mt); _mt=setTimeout(()=>{ if(!(CFG&&CFG.empresa&&CFG.estrutura)) return; refreshModel(); const r=curRoute();
-  if (["painel","dre","balanco","canais","acompanhamento","orcamento","realizacao","acoes","config","relatorio"].includes(r)){
+  if (["painel","dre","balanco","canais","projetos","servicos","acompanhamento","orcamento","realizacao","acoes","config","relatorio"].includes(r)){
     const ae=document.activeElement; const typing = Date.now()-lastLocalWrite>1500 && ae && ae.closest && ae.closest("#main") && /INPUT|TEXTAREA/.test(ae.tagName);
-    if (editingCell || typing || (r==="realizacao" && (IMP.lines.length||IMP.files.length)) ) { if (r==="realizacao"){ const h=document.getElementById("impHist"); if(h) {} } return; }
+    if (editingCell || typing || emForm() || (r==="realizacao" && (IMP.lines.length||IMP.files.length)) ) { if (r==="realizacao"){ const h=document.getElementById("impHist"); if(h) {} } return; }
     rerenderKeep();
   } }, 250); }
 async function loadMembers(){
@@ -803,7 +826,7 @@ function arqBody(){
       ${node("core","DRE gerencial","Pelo papel de cada centro de custo")}
     </div>
     <div class="stage"><h3>3 · Leituras para decisão</h3>
-      ${node("out","Orçado × realizado","Centro de custo e conta, mês e acumulado")}
+      ${node("out","Planejado × realizado","Centro de custo e conta, mês e acumulado")}
       ${node("out","Farol de desvios","DRE e Painel de gestão, limites editáveis")}
       ${node("out","Plano de ação","Ações por linha do DRE")}
       ${node("out","Governança","Pendências e conferências")}
@@ -868,23 +891,23 @@ function eqContaPadrao(e){
   const bol = /bolsa/i.test((e.rubrica||"")+" "+(e.funcao||"")) ? fx.find(c=>/bolsa/i.test(c.n)) : null;
   return (dir || bol || fx.find(c=>/sal[aá]rio/i.test(c.n)) || fx[0] || {}).id || null;
 }
-/* 12 meses do ano: null fora do período da pessoa; senão {v, alvo} (alvo = projeto que cobre o mês ou "estrutura") */
+/* 12 meses do ano: null fora do período da pessoa; senão {v, alvo} (alvo = projeto ou serviço do mês, ou "estrutura"; prj = coberto por projeto). Time de serviço não é expurgado: quem paga é a receita do contrato */
 function eqMeses(e, ano){
   const a=eqYm(e.inicio), b=eqYm(e.fim), ps=eqPeriodos(e);
   return Array.from({length:12},(_,i)=>{ const k=ano*12+i; if (!((a==null||k>=a) && (b==null||k<=b))) return null;
     const p=ps.find(p=>{ const x=eqYm(p.inicio||e.inicio), y=eqYm(p.fim||e.fim); return (x==null||k>=x) && (y==null||k<=y); });
-    return {v:+e.mensal||0, alvo:p?p.alvo:"estrutura"}; });
+    return {v:+e.mensal||0, alvo:p?p.alvo:"estrutura", prj:!!p && p.tipo!=="servico"}; });
 }
 function eqPlanAno(ano, exp=eqExpurga()){
   const out = {};
   for (const e of (LIVE.equipe||[])){ const id=eqContaPadrao(e); if (!id) continue; const ms=eqMeses(e,ano), v=(out[id] ||= zeros());
-    ms.forEach((m,i)=>{ if (m && !(exp && m.alvo!=="estrutura")) v[i] += m.v; }); }
+    ms.forEach((m,i)=>{ if (m && !(exp && m.prj)) v[i] += m.v; }); }
   for (const id of Object.keys(out)) if (!out[id].some(Boolean)) delete out[id];
   return out;
 }
 function eqResumoAno(ano){
   const integral=zeros(), coberto=zeros();
-  for (const e of (LIVE.equipe||[])) eqMeses(e,ano).forEach((m,i)=>{ if(!m) return; integral[i]+=m.v; if(m.alvo!=="estrutura") coberto[i]+=m.v; });
+  for (const e of (LIVE.equipe||[])) eqMeses(e,ano).forEach((m,i)=>{ if(!m) return; integral[i]+=m.v; if(m.prj) coberto[i]+=m.v; });
   const exp=eqExpurga(), it=integral.reduce((s,x)=>s+x,0), ct=coberto.reduce((s,x)=>s+x,0);
   return {integral, coberto, exp, it, ct, lancado: exp ? it-ct : it};
 }
@@ -1097,22 +1120,22 @@ function bindOrcamento(){
 }
 let editingCell=null;
 
-/* ================= Acompanhamento (orçado × realizado por centro de custo e conta) ================= */
+/* ================= Acompanhamento (planejado × realizado por centro de custo e conta) ================= */
 function acompDados(){
   const {R, closed: cl, imp} = realYear(ANO), {P} = planYear(ANO);
   const ytd = (a,i) => a.slice(0,i+1).reduce((s,x,k)=>s+(cl[k]?x:0),0);
-  let rows="", alertas=[];
+  let rows="", alertas=[]; const sr=ui.meta, vz=h=>sr?`<span class="dim">—</span>`:h;
   for (const [g,gn] of GRUPOS){
     const rev=grupoPapel(g)==="receita", open=ui2.acGrp[g]===true;
     const gr=grpSum(R,g), gp=grpSum(P,g); const f=farol(rev?"RECEITA":"(-) x",gr[mes],gp[mes],rev), fa=farol(rev?"RECEITA":"(-) x",ytd(gr,mes),ytd(gp,mes),rev);
-    const anoP=gp.reduce((s,x)=>s+x,0), uso=anoP?ytd(gr,mes)/anoP:0;
-    rows+=`<tr class="tot grp"><td><button class="tg" data-atg="${g}" aria-expanded="${open}">${open?"▾":"▸"}</button> ${esc(gn)}</td><td>${brl(gp[mes])}</td><td>${brl(gr[mes])}</td><td class="${f.k==="cri"||f.k==="ate"?"neg":f.k==="fav"?"pos":""}">${brl(f.dv)}</td><td>${pill(f)}</td><td>${brl(ytd(gp,mes))}</td><td>${brl(ytd(gr,mes))}</td><td>${pill(fa)}</td><td style="text-align:left"><div class="bar" title="${pc(uso)} do orçamento anual"><span style="width:${Math.min(100,uso*100).toFixed(1)}%;${uso>1&&!rev?"background:var(--bad)":""}"></span></div></td><td>${G2DRE[g]&&CATS.includes(G2DRE[g])&&(f.k==="cri"||f.k==="ate")?`<a class="addlink" href="#relatorio" data-prefill="${esc(G2DRE[g])}">+ ação</a>`:""}</td></tr>`;
+    const anoP=gp.reduce((s,x)=>s+x,0), uso=anoP&&!sr?ytd(gr,mes)/anoP:0;
+    rows+=`<tr class="tot grp"><td><button class="tg" data-atg="${g}" aria-expanded="${open}">${open?"▾":"▸"}</button> ${esc(gn)}</td><td>${brl(gp[mes])}</td><td>${vz(brl(gr[mes]))}</td><td class="${sr?"":f.k==="cri"||f.k==="ate"?"neg":f.k==="fav"?"pos":""}">${vz(brl(f.dv))}</td><td>${vz(pill(f))}</td><td>${brl(ytd(gp,mes))}</td><td>${vz(brl(ytd(gr,mes)))}</td><td>${vz(pill(fa))}</td><td style="text-align:left"><div class="bar" title="${pc(uso)} do planejado no ano"><span style="width:${Math.min(100,uso*100).toFixed(1)}%;${uso>1&&!rev?"background:var(--bad)":""}"></span></div></td><td>${G2DRE[g]&&CATS.includes(G2DRE[g])&&(f.k==="cri"||f.k==="ate")?`<a class="addlink" href="#relatorio" data-prefill="${esc(G2DRE[g])}">+ ação</a>`:""}</td></tr>`;
     for (const c of B.contas.filter(c=>c.g===g)){
       const r=R[c.id], p=P[c.id]; const fc=farol(rev?"RECEITA":"(-) x",r[mes],p[mes],rev);
       if ((fc.k==="cri") && Math.abs(fc.dv)>=Math.max(P_MIN(),1000)) alertas.push({c, f:fc, g});
       if (!open) continue;
       const fca=farol(rev?"RECEITA":"(-) x",ytd(r,mes),ytd(p,mes),rev);
-      rows+=`<tr class="sub"><td>${esc(c.n)}${imp[c.id][mes]?` <span class="chip" title="Valor vindo de arquivo importado">importado</span>`:""}</td><td class="dim">${brl(p[mes])}</td><td>${brl(r[mes])}</td><td class="${fc.k==="cri"||fc.k==="ate"?"neg":fc.k==="fav"?"pos":""}">${brl(fc.dv)}</td><td>${pill(fc)}</td><td class="dim">${brl(ytd(p,mes))}</td><td>${brl(ytd(r,mes))}</td><td>${pill(fca)}</td><td></td><td></td></tr>`;
+      rows+=`<tr class="sub"><td>${esc(c.n)}${imp[c.id][mes]?` <span class="chip" title="Valor vindo de arquivo importado">importado</span>`:""}</td><td class="dim">${brl(p[mes])}</td><td>${vz(brl(r[mes]))}</td><td class="${sr?"":fc.k==="cri"||fc.k==="ate"?"neg":fc.k==="fav"?"pos":""}">${vz(brl(fc.dv))}</td><td>${vz(pill(fc))}</td><td class="dim">${brl(ytd(p,mes))}</td><td>${vz(brl(ytd(r,mes)))}</td><td>${vz(pill(fca))}</td><td></td><td></td></tr>`;
     }
   }
   alertas.sort((a,b)=>a.f.eff-b.f.eff);
@@ -1120,15 +1143,15 @@ function acompDados(){
 }
 V.acompanhamento = () => {
   const {R, closed: cl} = realYear(ANO);
-  if (!cl.some(Boolean)) return head(`Orçado × realizado ${ANO}`, "Acompanhamento do orçamento por centro de custo e conta.", `<div class="ctl">${anoSel()}</div>`) +
+  if (!cl.some(Boolean)) return head(`Planejado × realizado ${ANO}`, "Acompanhamento do planejado por centro de custo e conta.", `<div class="ctl">${anoSel()}</div>`) +
     `<div class="empty">Ainda não há mês realizado em ${ANO}. Envie os arquivos do primeiro mês em <a href="#realizacao">Realização</a>.</div>`;
-  return head(`Orçado × realizado — ${MF[mes]} ${ANO}`, "Cada centro de custo e conta contra o orçamento do mês e do acumulado do ano. Abra um centro de custo para ver as contas.", mesSel()) + acompBody();
+  return head(`Planejado × realizado — ${MF[mes]} ${ANO}`, "Cada centro de custo e conta contra o planejado do mês e do acumulado do ano. Abra um centro de custo para ver as contas.", mesSel()) + acompBody();
 };
 function acompBody(){
   const {rows, alertas, R} = acompDados();
-  return `${alertas.length?`<section class="panel"><h2>Contas com desvio crítico <small>${MF[mes]}</small></h2><div class="tw"><table><thead><tr><th>Conta</th><th style="text-align:left">Centro de custo</th><th>Orçado</th><th>Realizado</th><th>Efeito no resultado</th></tr></thead><tbody>${alertas.slice(0,8).map(a=>`<tr><td>${esc(a.c.n)}</td><td style="text-align:left;font-family:var(--f-body)">${esc(GN[a.g])}</td><td class="dim">${brl(a.f.dv>0&&a.g!=="rec"?P_(a.c.id):P_(a.c.id))}</td><td>${brl(R[a.c.id][mes])}</td><td class="neg">${brl(a.f.eff)}</td></tr>`).join("")}</tbody></table></div></section>`:""}
-  <section class="panel"><h2>Orçado × realizado <small>por centro de custo · abra um centro de custo para ver as contas</small></h2><div class="tw"><table><thead><tr><th>Centro de custo / conta</th><th>Orçado ${M[mes]}</th><th>Realizado ${M[mes]}</th><th>Desvio</th><th>Farol</th><th>Orçado acum.</th><th>Realizado acum.</th><th>Farol acum.</th><th style="text-align:left">Uso do orçamento anual</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-  <p class="src">Orçado: módulo Planejamento (${planCfg(ANO).status==="aprovado"?"aprovado":"rascunho"}). Realizado: histórico importado e arquivos conferidos. Farol com os limites definidos em DRE.</p></section>`;
+  return `<!--pxr-->${alertas.length?`<section class="panel"><h2>Contas com desvio crítico <small>${MF[mes]}</small></h2><div class="tw"><table><thead><tr><th>Conta</th><th style="text-align:left">Centro de custo</th><th>Planejado</th><th>Realizado</th><th>Efeito no resultado</th></tr></thead><tbody>${alertas.slice(0,8).map(a=>`<tr><td>${esc(a.c.n)}</td><td style="text-align:left;font-family:var(--f-body)">${esc(GN[a.g])}</td><td class="dim">${brl(a.f.dv>0&&a.g!=="rec"?P_(a.c.id):P_(a.c.id))}</td><td>${brl(R[a.c.id][mes])}</td><td class="neg">${brl(a.f.eff)}</td></tr>`).join("")}</tbody></table></div></section>`:""}
+  <section class="panel"><h2>Planejado × realizado <small>por centro de custo · abra um centro de custo para ver as contas</small></h2><div class="tw"><table><thead><tr><th>Centro de custo / conta</th><th>Planejado ${M[mes]}</th><th>Realizado ${M[mes]}</th><th>Desvio</th><th>Farol</th><th>Planejado acum.</th><th>Realizado acum.</th><th>Farol acum.</th><th style="text-align:left">Uso do planejado no ano</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+  <p class="src">Planejado: módulo Planejamento (${planCfg(ANO).status==="aprovado"?"aprovado":"rascunho"}). Realizado: histórico importado e arquivos conferidos. ${ui.meta?"Ainda sem mês realizado neste ano. ":""}Farol com os limites definidos em DRE.</p></section><!--pxr-->`;
 }
 const P_MIN = () => P.min;
 const P_ = id => planYear(ANO).P[id][mes];
@@ -1285,7 +1308,7 @@ function bindConfig(){
 }
 
 /* ---------- usuários e acessos (Supabase) ---------- */
-const MODULOS_NOMES = [["relatorio","Painel de gestão"],["dre","DRE"],["balanco","Balanço"],["canais","Linhas de receita"],["portfolio","Portfólio de projetos"],["vendas","Funil de vendas"],["projetos","Projetos"],["servicos","Serviços"],["orcamento","Planejamento"],["realizacao","Realização"],["caixa","Fluxo de caixa"],["pendencias","Pendências e fechamento"]];
+const MODULOS_NOMES = [["relatorio","Painel de gestão"],["dre","DRE"],["balanco","Balanço"],["canais","Receita geral"],["portfolio","Portfólio de projetos"],["vendas","Funil de vendas"],["projetos","Projetos"],["servicos","Serviços"],["orcamento","Planejamento"],["realizacao","Realização"],["caixa","Fluxo de caixa"],["pendencias","Pendências e fechamento"]];
 const ACESSO = {membros:null, convites:null};
 function acessosHTML(ro){
   if (!window.GNS) return "";
@@ -1474,9 +1497,9 @@ V.realizacao = () => {
   const have = tipos => tipos.some(t => imps.some(i=>(i.arquivos||[]).some(a=>a.tipo===t)) || IMP.files.some(f=>f.tipo===t&&f.st==="ok") || (t==="Itens vendidos Saipos" && (!!LIVE.saipos[ym]||!!IMP.saipos)));
   const years=anosDisponiveis();
   const CA=(CFG.estrutura.conectores||{}).contaAzul!==false;
-  return head("Realização", "Envie os arquivos do mês como a empresa já recebe: relatórios de faturamento, extratos do sistema financeiro e comprovantes. A plataforma lê, classifica por conta e, depois da sua conferência, atualiza orçado × realizado, DRE e farol.",
+  return head("Realização", "Lance à mão as receitas e despesas realizadas ou importe os arquivos do mês. Tudo o que é gravado aqui atualiza o Planejado × realizado, o DRE e o Painel de gestão.",
     `<div class="ctl"><label for="impMes">Competência</label><select id="impMes">${years.flatMap(y=>M.map((m,i)=>`<option value="${y}-${i+1}" ${y===ano&&i+1===mes?"selected":""}>${MF[i]} ${y}</option>`)).join("")}</select></div>`) +
-  `${liveBanner()}<section class="grid gmain">
+  `${liveBanner()}${lancMesView(ano,mes)}<h2 style="margin:6px 0 0">Importar arquivos <small class="dim">opcional</small></h2><section class="grid gmain">
     <div class="panel"><h2>1 · Arquivos de ${MF[mes-1]} ${ano}</h2>
       <label class="drop" id="drop" for="impInput" tabindex="0"><b>Arraste os arquivos aqui</b><span>ou clique para escolher · CSV, XLSX, PDF, PNG, JPG</span></label>${fileInput()}
       ${CA?`<label class="chk"><input type="checkbox" id="caTodos" ${IMP.caTodos?"checked":""}> CSV do Conta Azul: importar todos os meses do arquivo (carga de histórico)</label>`:""}
@@ -1549,7 +1572,7 @@ async function commitImport(){
     if (IMP.saipos) await LIVE.db.doc("saipos/"+ymKey(ano,mes)).set({...IMP.saipos, importacao:ref.id, criadoEm:Date.now()});
     for (const l of IMP.lines.filter(l=>l.learn&&l.cat&&l.conta)) await LIVE.db.doc("mapeamentos/"+slugKey(l.cat)).set({categoria:l.cat, conta:l.conta});
     IMP.files=[]; IMP.lines=[]; IMP.saipos=null;
-    setStatus(`Importação gravada: ${inc.length} lançamentos. Orçado × realizado, DRE e farol já foram atualizados.`);
+    setStatus(`Importação gravada: ${inc.length} lançamentos. Planejado × realizado, DRE e farol já foram atualizados.`);
     rerenderKeep();
   }catch(e){ setStatus(e&&e.code==="not_granted"?"Você tem acesso só de leitura.":"Falha ao gravar ("+(e&&e.code||e.message)+"). Parte dos lançamentos pode ter sido gravada: confira em Importações gravadas.", true); btn.disabled=false; }
 }
@@ -1561,6 +1584,7 @@ async function undoImport(id){
   catch(e){ setStatus("Não foi possível desfazer ("+(e&&e.code||"erro")+").", true); }
 }
 function bindRealizacao(){
+  bindLanc(); const lr=document.getElementById("lmRec"), ld=document.getElementById("lmDesp"); if(lr) lr.onclick=()=>lmForm(null,"receita"); if(ld) ld.onclick=()=>lmForm(null,"despesa");
   const ct=document.getElementById("caTodos"); if(ct) ct.onchange=()=>{ IMP.caTodos=ct.checked; };
   const sel=document.getElementById("impMes"); if(sel) sel.onchange=()=>{ const [a,m]=sel.value.split("-").map(Number); if (IMP.lines.length||IMP.files.length){ IMP.files=[]; IMP.lines=[]; IMP.saipos=null; } IMP.ym={ano:a,mes:m}; rerenderKeep(); };
   const inp=document.getElementById("impInput"), drop=document.getElementById("drop");
@@ -1597,13 +1621,11 @@ function diagnostico(){
   // placar
   const st=(ok,warn)=>ok?"fav":warn?"ate":"cri";
   const placar=[
-    {n:"Receita", v:brlK(rb), d:rbP?`${rb>=rbP?"+":""}${pc((rb-rbP)/rbP)} vs orçado`:"sem orçamento", k:rbP?st(rb>=rbP*0.97, rb>=rbP*0.9):"med"},
+    {n:"Receita", v:brlK(rb), d:rbP?`${rb>=rbP?"+":""}${pc((rb-rbP)/rbP)} vs planejado`:"sem planejamento", k:rbP?st(rb>=rbP*0.97, rb>=rbP*0.9):"med"},
     {n:"Margem de contribuição", v:pc(mc), d:`meta ${pc(P.mc)}${mcH!=null?` · média ${pc(mcH)}`:""}`, k:st(mc>=P.mc, mc>=P.mc-0.05)},
-    {n:"Custo dos serviços", v:pc(cmvp), d:cmvH!=null?`${cmvp>cmvH?"+":""}${nf1.format((cmvp-cmvH)*100)} p.p. vs média`:"da receita", k:cmvH!=null?st(cmvp<=cmvH+0.01, cmvp<=cmvH+0.03):"med"},
-    {n:"Despesas fixas", v:brlK(df), d:dfP?`${df<=dfP?"":"+"}${pc((df-dfP)/dfP)} vs orçado`:"", k:dfP?st(df<=dfP*1.03, df<=dfP*1.1):"med"},
+    {n:"Despesas fixas", v:brlK(df), d:dfP?`${df<=dfP?"":"+"}${pc((df-dfP)/dfP)} vs planejado`:"", k:dfP?st(df<=dfP*1.03, df<=dfP*1.1):"med"},
     {n:"Ponto de equilíbrio", v:pe!=null?brlK(pe):"—", d:ms!=null?`margem de segurança ${pc(ms)}`:"margem de contribuição negativa", k:ms!=null?st(ms>=0.15, ms>=0.05):"cri"},
-    {n:"Lucro líquido", v:brlK(ll), d:rb?`${pc(ll/rb)} da receita · orçado ${brlK(llP)}`:"", k:st(ll>=Math.max(0,llP), ll>=0)},
-    {n:"Peso financeiro", v:pc(finp), d:"juros e parcelas sobre a receita", k:st(finp<=0.05, finp<=0.1)},
+    {n:"Lucro líquido", v:brlK(ll), d:rb?`${pc(ll/rb)} da receita · planejado ${brlK(llP)}`:"", k:st(ll>=Math.max(0,llP), ll>=0)},
     ...(dep!=null&&ch.length>1?[{n:"Dependência de linha", v:pc(dep,0), d:`${maior.n} é a maior linha`, k:st(dep<=0.5, dep<=0.7)}]:[])
   ];
   const score=Math.round(placar.reduce((s,x)=>s+(x.k==="fav"?100:x.k==="ate"||x.k==="med"?55:10),0)/placar.length);
@@ -1612,8 +1634,8 @@ function diagnostico(){
   if (ll<0) C.push({k:"cri", t:`O mês fechou com prejuízo de ${brl(-ll)}.`, a:`A receita precisa chegar a ${pe!=null?brl(pe):"—"} para cobrir as despesas fixas e financeiras com a margem atual, ou a margem precisa subir.`, cat:PAPEL_DRE.receita});
   if (mc<P.mc) C.push({k:mc<P.mc-0.05?"cri":"ate", t:`Margem de contribuição de ${pc(mc)}, abaixo da meta de ${pc(P.mc)}.`, a:cmvH!=null&&cmvp>cmvH+0.01?`O custo dos serviços subiu ${nf1.format((cmvp-cmvH)*100)} p.p. sobre a média recente: revisar alocação da equipe, horas por projeto e terceiros antes de mexer em preço.`:`Revisar preços e o custo dos canais (taxas, comissões, promoções).`, cat:PAPEL_DRE.cmv});
   if (finp>0.08) C.push({k:finp>0.12?"cri":"ate", t:`Juros e parcelas consomem ${pc(finp)} da receita.`, a:`Renegociar prazo e taxa da dívida libera caixa sem cortar operação.`, cat:PAPEL_DRE.financeira});
-  if (dfP && df>dfP*1.05) C.push({k:"ate", t:`Despesas fixas ${pc((df-dfP)/dfP)} acima do orçado.`, a:`Atacar as contas que mais desviaram: ${desv.filter(d=>grupoPapel(d.g)==="fixa").slice(0,3).map(d=>d.c.n).join(", ")||"ver Orçado × realizado"}.`, cat:(desv.find(d=>grupoPapel(d.g)==="fixa")&&G2DRE[desv.find(d=>grupoPapel(d.g)==="fixa").g])||CATS[0]});
-  if (rbP && rb<rbP*0.95) C.push({k:rb<rbP*0.9?"cri":"ate", t:`Receita ${pc((rbP-rb)/rbP)} abaixo do orçado.`, a:ch.length>1?`Ver qual linha de receita caiu e reforçar a de maior margem (${ch.slice().sort((a,b)=>(b.lb/b.r)-(a.lb/a.r))[0].n}).`:`Investigar volume, ticket médio e dias de operação.`, cat:PAPEL_DRE.receita});
+  if (dfP && df>dfP*1.05) C.push({k:"ate", t:`Despesas fixas ${pc((df-dfP)/dfP)} acima do planejado.`, a:`Atacar as contas que mais desviaram: ${desv.filter(d=>grupoPapel(d.g)==="fixa").slice(0,3).map(d=>d.c.n).join(", ")||"ver Planejado × realizado"}.`, cat:(desv.find(d=>grupoPapel(d.g)==="fixa")&&G2DRE[desv.find(d=>grupoPapel(d.g)==="fixa").g])||CATS[0]});
+  if (rbP && rb<rbP*0.95) C.push({k:rb<rbP*0.9?"cri":"ate", t:`Receita ${pc((rbP-rb)/rbP)} abaixo do planejado.`, a:ch.length>1?`Ver qual linha de receita caiu e reforçar a de maior margem (${ch.slice().sort((a,b)=>(b.lb/b.r)-(a.lb/a.r))[0].n}).`:`Investigar volume, ticket médio e dias de operação.`, cat:PAPEL_DRE.receita});
   if (dep!=null && dep>0.6 && ch.length>1) C.push({k:"ate", t:`${pc(dep,0)} da receita depende de ${maior.n}.`, a:`Fortalecer canais próprios reduz risco e custo de marketplace.`, cat:PAPEL_DRE.receita});
   if (ms!=null && ms<0.1 && ll>=0) C.push({k:"ate", t:`Margem de segurança de só ${pc(ms)}.`, a:`Uma queda pequena de vendas leva ao prejuízo: segurar despesas fixas novas até a margem melhorar.`, cat:CATS[0]});
   if (semAcao.length) C.push({k:"ate", t:`${semAcao.length} desvio(s) crítico(s) sem plano de ação.`, a:`Criar ação para: ${semAcao.map(d=>d.c.n).join(", ")}.`, cat:G2DRE[semAcao[0].g]});
@@ -1621,7 +1643,7 @@ function diagnostico(){
   if (!C.length) C.push({k:"fav", t:"Mês dentro do planejado.", a:"Manter a rotina: fechar o próximo mês em até 5 dias e revisar o orçamento no trimestre."});
   const ordem={cri:0,ate:1,med:2,fav:3}; C.sort((a,b)=>ordem[a.k]-ordem[b.k]);
   const veredito = ll<0 ? `Prejuízo de ${brl(-ll)} em ${MF[i].toLowerCase()}` : `Lucro de ${brl(ll)} (${pc(rb?ll/rb:0)} da receita) em ${MF[i].toLowerCase()}`;
-  const vsOrc = llP ? (ll>=llP?`acima do orçado em ${brl(ll-llP)}`:`abaixo do orçado em ${brl(llP-ll)}`) : "";
+  const vsOrc = llP ? (ll>=llP?`acima do planejado em ${brl(ll-llP)}`:`abaixo do planejado em ${brl(llP-ll)}`) : "";
   return {i, rb, rbP, mc, cmvp, df, ll, llP, pe, ms, finp, dep, ch, tch, placar, score, C, desv, pend, ac, late, veredito, vsOrc, ytdLL, ytdLLP, ytdRB, ytdRBP, prev, rbs, g, dR};
 }
 V.relatorio = () => lastClosed<0 ? comoMeta(painelRelatorio) : painelRelatorio();
@@ -1632,15 +1654,15 @@ function painelRelatorio(){
   return head(`Painel de gestão — ${MF[mes]} ${ANO}`, "", `<div class="ctl">${mesSel()}<button class="btn" id="relBaixar">Baixar relatório</button></div>`) +
   avisoParcial() +
   `<section class="grid g3">${saude}${X.placar.map(p=>`<div class="panel kpi"><span class="lab">${esc(p.n)}</span><span class="val">${p.v}</span><span class="sub"><span class="pill p-${p.k}">${p.k==="fav"?"ok":p.k==="cri"?"crítico":"atenção"}</span> ${esc(p.d)}</span></div>`).join("")}</section>
-  <section class="panel"><h2>Resultado mês a mês <small>lucro líquido realizado × orçado em ${ANO} · clique num mês para analisá-lo</small></h2>
+  <section class="panel"><h2>Resultado mês a mês <small>${ui.meta?`lucro líquido planejado em ${ANO}`:`lucro líquido planejado × realizado em ${ANO}`} · clique num mês para analisá-lo</small></h2>
     <div class="chart reschart">${resChart(X)}</div>
-    ${legend([["Lucro","var(--good)"],["Prejuízo","var(--bad)"],["Orçado","var(--muted)"]])}
+    ${legend([["Lucro","var(--good)"],["Prejuízo","var(--bad)"],["Planejado","var(--muted)"]])}
   </section>
   ${acompBody()}
   <section class="panel" id="planoAcao"><div id="acaoFormBox"></div><div id="acoesList"><div class="empty">Carregando plano de ação…</div></div>
     <div class="actions">${readOnly()?"":`<button class="btn pri" id="novaAcao">Nova ação</button>`}<span id="liveStatus" class="status" role="status"></span></div></section>`;
 }
-/* Gráfico do resultado: uma barra por mês (verde lucro, vermelho prejuízo), traço do orçado, mês em análise destacado; clique troca o mês. */
+/* Gráfico do resultado: uma barra por mês (verde lucro, vermelho prejuízo), traço do planejado, mês em análise destacado; clique troca o mês. */
 function resChart(X){
   const ll=line(X.dR,"(=) LUCRO LÍQUIDO").v, llP=line(dreFrom(planYear(ANO).P),"(=) LUCRO LÍQUIDO").v;
   const W=720,h=210,Lm=64,Rm=12,T=14,B=26,ih=h-T-B,iw=W-Lm-Rm,gw=iw/12,bw=Math.min(30,gw-14);
@@ -1656,7 +1678,7 @@ function resChart(X){
     if(on){ const y0=y(0),y1=y(ll[k]); s+=`<rect x="${cx-bw/2}" y="${Math.min(y0,y1)}" width="${bw}" height="${Math.max(1.5,Math.abs(y1-y0))}" rx="3" fill="${ll[k]>=0?"var(--good)":"var(--bad)"}"/>`;
       const yp=llP[k]?y(llP[k]):null, top=Math.min(y0,y1), bot=Math.max(y0,y1); const ty=ll[k]>=0?(yp!=null&&yp<=top+2&&yp>top-16?yp-6:top-5):(yp!=null&&yp>=bot-2&&yp<bot+16?yp+13:bot+12); s+=`<text x="${cx}" y="${ty}" text-anchor="middle" class="rv${sel?" sel":""}">${af(ll[k])}</text>`; }
     else if(k<=lastClosed) s+=`<text x="${cx}" y="${y(0)-6}" text-anchor="middle" class="rv nd">sem dados</text>`;
-    s+=`<title>${MF[k]}: ${on?`lucro ${brl(ll[k])}`:"sem realizado"}${llP[k]?` · orçado ${brl(llP[k])}`:""}</title>`;
+    s+=`<title>${MF[k]}: ${on?`lucro ${brl(ll[k])}`:"sem realizado"}${llP[k]?` · planejado ${brl(llP[k])}`:""}</title>`;
     s+=`<text x="${cx}" y="${h-8}" text-anchor="middle" ${sel?'font-weight="700"':""}>${M[k]}</text></g>`; }
   return s+"</svg>";
 }
@@ -1688,10 +1710,12 @@ function comoMeta(fn){
   realYear = a => a===ANO ? {...base, R:Pl, closed:tem} : orig(a);
   D.real=dreFrom(Pl); D.canais=canalFrom(Pl); closed=tem.slice(); lastClosed=closed.lastIndexOf(true); RB=line(D.real,"RECEITA BRUTA").v;
   try {
-    const html=fn().replace("Realizado: histórico importado e arquivos conferidos","Meta: o próprio planejamento, até o primeiro mês ser enviado").replace(/Realizado/g,"Meta").replace(/realizado/g,"meta")
+    ui.meta=true;
+    // o quadro Planejado × realizado fica fora da troca: sem mês realizado, a coluna Realizado aparece vazia
+    const html=fn().split("<!--pxr-->").map((t,k)=>k%2?t:t.replace(/Realizado/g,"Meta").replace(/realizado/g,"meta")).join("")
       .replace(/<h1>Painel de gestão — ([^<]*)<\/h1>/, "<h1>Painel de gestão — meta de $1</h1>");
     return html.replace("</header>", `</header><p class="metabar">${ANO} ainda não tem mês realizado: o painel mostra o planejamento ${planCfg(ANO).status==="aprovado"?"aprovado":"(rascunho)"} como meta. Quando o primeiro mês for enviado em Realização, passa a comparar o realizado com a meta.</p>`);
-  } finally { realYear=orig; D.real=sv.real; D.canais=sv.canais; closed=sv.closed; lastClosed=sv.lastClosed; RB=sv.RB; }
+  } finally { ui.meta=false; realYear=orig; D.real=sv.real; D.canais=sv.canais; closed=sv.closed; lastClosed=sv.lastClosed; RB=sv.RB; }
 }
 
 /* ================= Painel comercial: portfólio × canal (engenharia de cardápio) ================= */
@@ -2142,13 +2166,13 @@ const PRJ_ATIVO = s => s==="andamento" || s==="pausado";
 const ui3 = { prjFiltro: store.get("prjFiltro","ativos"), prjEdit: null };
 const nPrj = v => +v || 0;
 function prjCalc(p){
-  const valor=nPrj(p.valor), fat=nPrj(p.faturado), cPrev=nPrj(p.custoPrev), cReal=nPrj(p.custoReal), hPrev=nPrj(p.horasPrev), hReal=nPrj(p.horasReal), av=Math.min(100,Math.max(0,nPrj(p.avanco)))/100;
+  const la=lancAlvo(p.id), valor=nPrj(p.valor), fat=nPrj(p.faturado)+la.rec, cPrev=nPrj(p.custoPrev), cReal=nPrj(p.custoReal)+la.desp, hPrev=nPrj(p.horasPrev), hReal=nPrj(p.horasReal), av=Math.min(100,Math.max(0,avancoFisico(p)))/100;
   const mPrev = valor ? (valor-cPrev)/valor : null;
   // margem esperada no fim: custo real projetado pelo avanço físico (se houver), senão o maior entre previsto e real
   const cProj = av>0 ? Math.max(cReal/av, cReal) : Math.max(cPrev, cReal);
   const mProj = valor ? (valor-cProj)/valor : null;
   const consumo = cPrev ? cReal/cPrev : (cReal ? 1 : 0), hCons = hPrev ? hReal/hPrev : 0;
-  const hoje = new Date().toISOString().slice(0,10), atrasado = PRJ_ATIVO(p.status) && p.fim && p.fim < hoje;
+  const hoje = today(), atrasado = PRJ_ATIVO(p.status) && p.fim && p.fim < hoje;
   let k = "fav";
   if (PRJ_ATIVO(p.status)){
     if ((av>0 && consumo > av+0.15) || (mPrev!=null && mProj!=null && mProj < mPrev-0.10) || atrasado) k="cri";
@@ -2158,8 +2182,8 @@ function prjCalc(p){
 }
 const linhaNome = id => (CANAIS.find(c=>c.id===id)||{}).nome || "—";
 V.projetos = () => {
-  const L = LIVE.projetos;
-  const head_ = head("Projetos", "Carteira de projetos: valor contratado, custo e horas previstos × realizados, margem esperada e prazos. Use junto com o DRE: aqui o resultado de cada projeto, lá o da empresa.",
+  const L = LIVE.projetos; const sel=(L||[]).find(p=>p.id===ui3.sel); if (sel) return detView("projetos", sel);
+  const head_ = head("Projetos", "Clique num projeto para cadastrar o time e as macroentregas, acompanhar o cronograma, registrar atualizações e lançar o realizado.",
     `<div class="ctl">${readOnly()||!LIVE.db?"":`<button class="btn pri" id="prjNovo">Novo projeto</button>`}</div>`);
   if (L==null) return head_ + `${liveBanner()}<div class="empty">Carregando projetos…</div>`;
   const C = L.map(p=>({p, c:prjCalc(p)}));
@@ -2175,7 +2199,7 @@ V.projetos = () => {
   const fpill = k => `<span class="pill p-${k==="cri"?"cri":k==="ate"?"ate":"fav"}">${k==="cri"?"Crítico":k==="ate"?"Atenção":"No plano"}</span>`;
   const porLinha = CANAIS.map(ch=>({ch, v:sum(at.filter(x=>x.p.linha===ch.id).map(x=>x.c.valor)), n:at.filter(x=>x.p.linha===ch.id).length})).filter(x=>x.n);
   const rows = vis.map(({p,c})=>`<tr>
-      <td><b>${esc(p.nome)}</b><div class="dim" style="font-size:12px">${esc(p.cliente||"")}${p.responsavel?` · ${esc(p.responsavel)}`:""}</div></td>
+      <td><button class="linkbtn" data-abre="${p.id}"><b>${esc(p.nome)}</b></button><div class="dim" style="font-size:12px">${esc(p.cliente||"")}${p.responsavel?` · ${esc(p.responsavel)}`:""}</div></td>
       <td style="text-align:left">${esc(linhaNome(p.linha))}</td>
       <td style="text-align:left">${esc((PRJ_ST.find(s=>s[0]===p.status)||[,p.status])[1])}${c.atrasado?` <span class="pill p-cri">atrasado</span>`:""}</td>
       <td>${p.fim?new Date(p.fim+"T12:00").toLocaleDateString("pt-BR"):"—"}</td>
@@ -2186,7 +2210,7 @@ V.projetos = () => {
       <td>${c.mPrev!=null?pc(c.mPrev):"—"}</td>
       <td class="${c.mProj!=null&&c.mProj<0?"neg":""}">${c.mProj!=null?pc(c.mProj):"—"}</td>
       <td>${PRJ_ATIVO(p.status)?fpill(c.k):""}</td><td>${pfPill(pfCalc(p.ficha,c.valor))}</td>
-      <td>${readOnly()||!LIVE.db?"":`<button class="linkbtn" data-pe="${p.id}">editar</button> <button class="linkbtn" data-ppf="${p.id}">viabilidade</button> <button class="linkbtn danger" data-pd="${p.id}">excluir</button>`}</td></tr>`).join("");
+      <td>${readOnly()||!LIVE.db?"":`<button class="linkbtn" data-pe="${p.id}">editar</button> <button class="linkbtn" data-mvs="${p.id}">mover para Serviços</button> <button class="linkbtn danger" data-pd="${p.id}">excluir</button>`}</td></tr>`).join("");
   return head_ + `${liveBanner()}
   <section class="grid g4">
     ${kpi("Carteira ativa", brlK(carteira), `${at.length} projeto${at.length===1?"":"s"} em andamento ou pausado${at.length===1?"":"s"}`)}
@@ -2201,7 +2225,7 @@ V.projetos = () => {
       :`<div class="empty">${L.length?"Nenhum projeto neste filtro.":"Nenhum projeto cadastrado. Use “Novo projeto” para começar a carteira."}</div>`}
   </section>
   ${porLinha.length?`<section class="panel"><h2>Carteira ativa por linha de receita</h2><div class="tw"><table><tbody>${porLinha.map(x=>`<tr><td><span class="dot" style="background:${x.ch.cor}"></span> ${esc(x.ch.nome)}</td><td>${x.n} projeto(s)</td><td>${brlK(x.v)}</td><td class="dim">${pc(carteira?x.v/carteira:0,0)}</td></tr>`).join("")}</tbody></table></div></section>`:""}
-  <p class="src">O faturamento e os custos lançados aqui são o controle gerencial de cada projeto. A receita e os custos que entram no DRE continuam vindo de Realização (arquivos do mês), nas contas da linha de receita e de Custo dos serviços prestados.</p>`;
+  <p class="src">Faturado e custo real = saldo anterior do cadastro + lançamentos do realizado vinculados ao projeto (feitos dentro do projeto ou em Realização). Os lançamentos entram também no DRE.</p>`;
 };
 function prjForm(p){
   p = p || {status:"andamento", linha:(CANAIS[0]||{}).id};
@@ -2216,12 +2240,12 @@ function prjForm(p){
     ${inp("pjIni","Início",p.inicio,'type="date"')}
     ${inp("pjFim","Entrega prevista",p.fim,'type="date"')}
     ${inp("pjValor","Valor do contrato (R$)",p.valor!=null?nf2.format(p.valor):"",'inputmode="decimal"')}
-    ${inp("pjFat","Já faturado (R$)",p.faturado!=null?nf2.format(p.faturado):"",'inputmode="decimal"')}
+    ${inp("pjFat","Faturado antes dos lançamentos (R$)",p.faturado!=null?nf2.format(p.faturado):"",'inputmode="decimal"')}
     ${inp("pjCp","Custo previsto (R$)",p.custoPrev!=null?nf2.format(p.custoPrev):"",'inputmode="decimal"')}
-    ${inp("pjCr","Custo realizado (R$)",p.custoReal!=null?nf2.format(p.custoReal):"",'inputmode="decimal"')}
+    ${inp("pjCr","Custo antes dos lançamentos (R$)",p.custoReal!=null?nf2.format(p.custoReal):"",'inputmode="decimal"')}
     ${inp("pjHp","Horas previstas",p.horasPrev??"",'inputmode="decimal"')}
     ${inp("pjHr","Horas realizadas",p.horasReal??"",'inputmode="decimal"')}
-    ${inp("pjAv","Avanço físico (%)",p.avanco??"",'type="number" min="0" max="100" step="1"')}
+    ${(p.entregas||[]).length?`<label>Avanço físico<input value="${nf0.format(avancoFisico(p))}% (pelas macroentregas)" disabled></label>`:inp("pjAv","Avanço físico (%)",p.avanco??"",'type="number" min="0" max="100" step="1"')}
     <label class="full">Observações<textarea id="pjObs" maxlength="1000">${esc(p.obs||"")}</textarea></label>
   </div><div class="actions"><button class="btn pri" type="submit">Salvar projeto</button><button class="btn" type="button" id="pjCanc">Cancelar</button></div></form>`;
   const $=id=>document.getElementById(id), num=id=>parseBR($(id).value);
@@ -2230,7 +2254,7 @@ function prjForm(p){
   $("prjForm").onsubmit=e=>{ e.preventDefault();
     const d={nome:$("pjNome").value.trim(), cliente:$("pjCli").value.trim(), linha:$("pjLinha").value, status:$("pjSt").value, responsavel:$("pjResp").value.trim(),
       inicio:$("pjIni").value||null, fim:$("pjFim").value||null, valor:num("pjValor"), faturado:num("pjFat"), custoPrev:num("pjCp"), custoReal:num("pjCr"),
-      horasPrev:num("pjHp"), horasReal:num("pjHr"), avanco:num("pjAv"), obs:$("pjObs").value.trim(), atualizadoEm:Date.now(), atualizadoPor:LIVE.me};
+      horasPrev:num("pjHp"), horasReal:num("pjHr"), avanco:$("pjAv")?num("pjAv"):(p.avanco??null), obs:$("pjObs").value.trim(), atualizadoEm:Date.now(), atualizadoPor:LIVE.me};
     if(!d.nome) return;
     box.innerHTML="";
     if (p.id) write(()=>LIVE.db.doc("projetos/"+p.id).set({...p, ...d}), "Projeto salvo.");
@@ -2238,11 +2262,13 @@ function prjForm(p){
   };
 }
 function bindProjetos(){
+  const sel=(LIVE.projetos||[]).find(p=>p.id===ui3.sel); if (sel) return bindDet("projetos", sel);
   const main=document.getElementById("main");
   const nb=document.getElementById("prjNovo"); if(nb) nb.onclick=()=>prjForm(null);
   main.querySelectorAll("[data-pf2]").forEach(b=>b.onclick=()=>{ ui3.prjFiltro=b.dataset.pf2; store.set("prjFiltro",ui3.prjFiltro); rerenderKeep(); });
   main.querySelectorAll("[data-pe]").forEach(b=>b.onclick=()=>prjForm(LIVE.projetos.find(p=>p.id===b.dataset.pe)));
-  main.querySelectorAll("[data-ppf]").forEach(b=>b.onclick=()=>pfForm("projetos", LIVE.projetos.find(p=>p.id===b.dataset.ppf), "prjFormBox"));
+  main.querySelectorAll("[data-abre]").forEach(b=>b.onclick=()=>{ ui3.sel=b.dataset.abre; render(); scrollTo(0,0); });
+  main.querySelectorAll("[data-mvs]").forEach(b=>b.onclick=()=>confirma2(b,"confirmar: virar serviço",()=>prjParaServico(LIVE.projetos.find(p=>p.id===b.dataset.mvs))));
   main.querySelectorAll("[data-pd]").forEach(b=>b.onclick=()=>{ const id=b.dataset.pd; if(ui.confirm!==id){ ui.confirm=id; b.textContent="confirmar exclusão"; setTimeout(()=>{ if(ui.confirm===id){ ui.confirm=null; b.textContent="excluir"; } },4000); return; }
     ui.confirm=null; write(()=>LIVE.db.doc("projetos/"+id).delete(), "Projeto excluído."); });
 }
@@ -2253,9 +2279,13 @@ const SRV_TIPOS = ["Suporte e sustentação","Desenvolvimento contínuo","Hosped
 const SRV_ATIVO = s => s==="ativo" || s==="aviso";
 const ui4 = { srvFiltro: store.get("srvFiltro","ativos") };
 const MESES_ABR = ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
+/* valor na vigência: mensal × meses; contrato sem fim conta 12 meses */
+function srvMeses(s){ const a=eqYm(s.inicio), b=eqYm(s.fim); return a!=null&&b!=null&&b>=a ? b-a+1 : 12; }
+const srvTotal = s => (+s.valorMensal||0)*srvMeses(s);
 function srvCalc(s){
-  const v=+s.valorMensal||0, c=+s.custoMensal||0, hc=+s.horasMes||0, hu=+s.horasUsadas||0;
-  const hoje=new Date(), hojeS=hoje.toISOString().slice(0,10);
+  const cTime=custoTimeMes(s.id,kHoje()), cOutros=+s.custoMensal||0;
+  const v=+s.valorMensal||0, c=cTime+cOutros, hc=+s.horasMes||0, hu=+s.horasUsadas||0;
+  const hoje=new Date(), hojeS=today();
   const margem = v ? (v-c)/v : null;
   const diasFim = s.fim ? Math.round((new Date(s.fim+"T12:00")-hoje)/864e5) : null;
   const vencido = SRV_ATIVO(s.status) && diasFim!=null && diasFim<0 && !s.renovaAuto;
@@ -2279,11 +2309,11 @@ function srvCalc(s){
     if (venceLogo && !motivos.some(m=>/vence|renova/.test(m))) motivos.push(s.renovaAuto?`renova em ${diasFim} dias`:`vence em ${diasFim} dias`);
     if (reajLogo) motivos.push(mesesReaj===0?"reajuste neste mês":`reajuste em ${MESES_ABR[+s.mesReajuste-1]}`);
   }
-  return {v, c, margem, hc, hu, diasFim, vencido, venceLogo, mesesReaj, reajLogo, horasEstouro, k, motivos, hojeS};
+  return {v, c, cTime, cOutros, margem, hc, hu, diasFim, vencido, venceLogo, mesesReaj, reajLogo, horasEstouro, k, motivos, hojeS};
 }
 V.servicos = () => {
-  const L = LIVE.servicos;
-  const head_ = head("Serviços", "Contratos recorrentes: receita mensal contratada, custo e margem por contrato, horas contratadas × consumidas, renovações e reajustes. Mostra quanto do orçamento de serviços já está garantido em contrato.",
+  const L = LIVE.servicos; const sel=(L||[]).find(x=>x.id===ui4.sel); if (sel) return detView("servicos", sel);
+  const head_ = head("Serviços", "Contratos de serviço: receita, custo do time e margem por contrato, renovações e reajustes. Clique num serviço para alocar o time, planejar entregas e lançar o realizado.",
     `<div class="ctl">${readOnly()||!LIVE.db?"":`<button class="btn pri" id="srvNovo">Novo contrato</button>`}</div>`);
   if (L==null) return head_ + `${liveBanner()}<div class="empty">Carregando contratos…</div>`;
   const C = L.map(s=>({s, c:srvCalc(s)}));
@@ -2302,7 +2332,7 @@ V.servicos = () => {
   const fpill = k => `<span class="pill p-${k}">${k==="cri"?"Crítico":k==="ate"?"Atenção":"Saudável"}</span>`;
   const dt = d => d ? new Date(d+"T12:00").toLocaleDateString("pt-BR") : "—";
   const rows = vis.map(({s,c})=>`<tr>
-      <td><b>${esc(s.cliente||"—")}</b><div class="dim" style="font-size:12px">${esc(s.servico||"")}${s.responsavel?` · ${esc(s.responsavel)}`:""}</div></td>
+      <td><button class="linkbtn" data-abre="${s.id}"><b>${esc(s.servico||s.cliente||"—")}</b></button><div class="dim" style="font-size:12px">${esc(s.servico?s.cliente||"":"")}${s.responsavel?` · ${esc(s.responsavel)}`:""}</div></td>
       <td style="text-align:left">${esc(linhaNome(s.linha))}</td>
       <td style="text-align:left">${esc((SRV_ST.find(x=>x[0]===s.status)||[,s.status])[1])}</td>
       <td>${brl(c.v)}</td><td>${brl(c.c)}</td>
@@ -2327,14 +2357,14 @@ V.servicos = () => {
   <div id="srvFormBox"></div>
   <section class="panel"><h2>Contratos</h2>
     <div class="actions">${[["ativos","Ativos"],["alertas","Com alerta"],["proposta","Propostas"],["encerrado","Encerrados"],["todos","Todos"]].map(([k,t])=>`<button class="btn sm" data-sf="${k}" aria-pressed="${f===k}">${t}</button>`).join("")}<span id="liveStatus" class="status" role="status"></span></div>
-    ${vis.length?`<div class="tw"><table><thead><tr><th>Cliente / serviço</th><th style="text-align:left">Linha</th><th style="text-align:left">Status</th><th>Valor mensal</th><th>Custo mensal</th><th>Margem</th><th>Horas (mês)</th><th>Vigência até</th><th>Reajuste</th><th style="text-align:left">Farol</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+    ${vis.length?`<div class="tw"><table><thead><tr><th>Serviço / cliente</th><th style="text-align:left">Linha</th><th style="text-align:left">Status</th><th>Valor mensal</th><th>Custo mensal</th><th>Margem</th><th>Horas (mês)</th><th>Vigência até</th><th>Reajuste</th><th style="text-align:left">Farol</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
       :`<div class="empty">${L.length?"Nenhum contrato neste filtro.":"Nenhum contrato cadastrado. Use “Novo contrato” para montar a carteira recorrente."}</div>`}
   </section>
   ${proxRen.length||proxReaj.length?`<section class="grid g2">
     <div class="panel"><h2>Renovações <small>próximos 90 dias</small></h2>${proxRen.length?`<ul class="prio">${proxRen.map(x=>`<li><b>${esc(x.s.cliente||"—")} · ${brl(x.c.v)}/mês</b><span>${x.c.vencido?"vigência vencida em "+dt(x.s.fim)+": renovar ou encerrar":(x.s.renovaAuto?"renova automaticamente em ":"vence em ")+dt(x.s.fim)+` (${x.c.diasFim} dias)`}</span></li>`).join("")}</ul>`:`<div class="empty">Nenhuma.</div>`}</div>
     <div class="panel"><h2>Reajustes <small>próximos 3 meses</small></h2>${proxReaj.length?`<ul class="prio">${proxReaj.map(x=>`<li><b>${esc(x.s.cliente||"—")} · ${brl(x.c.v)}/mês</b><span>${x.c.mesesReaj===0?"neste mês":"em "+MESES_ABR[+x.s.mesReajuste-1]}${x.s.indice?` · índice ${esc(x.s.indice)}`:""}</span></li>`).join("")}</ul>`:`<div class="empty">Nenhum.</div>`}</div>
   </section>`:""}
-  <p class="src">Os valores aqui são o controle gerencial dos contratos. A receita e o custo que entram no DRE continuam vindo de Realização (arquivos do mês). Horas do mês: informe as consumidas no último mês fechado.</p>`;
+  <p class="src">Custo mensal = time alocado neste mês + outros custos do contrato. Para o DRE valem os lançamentos do realizado, feitos dentro do serviço ou em Realização. Horas do mês: informe as consumidas no último mês fechado.</p>`;
 };
 function srvForm(s){
   s = s || {status:"ativo", linha:(CANAIS.find(c=>/recorr|servi/i.test(c.nome))||CANAIS[0]||{}).id, renovaAuto:true};
@@ -2347,7 +2377,7 @@ function srvForm(s){
     <label>Linha de receita<select id="svLinha">${CANAIS.map(c=>`<option value="${c.id}" ${c.id===s.linha?"selected":""}>${esc(c.nome)}</option>`).join("")}</select></label>
     <label>Status<select id="svSt">${SRV_ST.map(([k,t])=>`<option value="${k}" ${k===s.status?"selected":""}>${t}</option>`).join("")}</select></label>
     ${inp("svValor","Valor mensal (R$)",money(s.valorMensal),'inputmode="decimal" required')}
-    ${inp("svCusto","Custo mensal previsto (R$)",money(s.custoMensal),'inputmode="decimal"')}
+    ${inp("svCusto","Outros custos mensais, além do time (R$)",money(s.custoMensal),'inputmode="decimal"')}
     ${inp("svHc","Horas contratadas por mês",s.horasMes??"",'inputmode="decimal"')}
     ${inp("svHu","Horas consumidas (último mês)",s.horasUsadas??"",'inputmode="decimal"')}
     ${inp("svIni","Início",s.inicio,'type="date"')}
@@ -2373,8 +2403,10 @@ function srvForm(s){
   };
 }
 function bindServicos(){
+  const sel=(LIVE.servicos||[]).find(x=>x.id===ui4.sel); if (sel) return bindDet("servicos", sel);
   const main=document.getElementById("main");
   const nb=document.getElementById("srvNovo"); if(nb) nb.onclick=()=>srvForm(null);
+  main.querySelectorAll("[data-abre]").forEach(b=>b.onclick=()=>{ ui4.sel=b.dataset.abre; render(); scrollTo(0,0); });
   main.querySelectorAll("[data-sf]").forEach(b=>b.onclick=()=>{ ui4.srvFiltro=b.dataset.sf; store.set("srvFiltro",ui4.srvFiltro); rerenderKeep(); });
   main.querySelectorAll("[data-se]").forEach(b=>b.onclick=()=>srvForm(LIVE.servicos.find(s=>s.id===b.dataset.se)));
   main.querySelectorAll("[data-sd]").forEach(b=>b.onclick=()=>{ const id=b.dataset.sd; if(ui.confirm!==id){ ui.confirm=id; b.textContent="confirmar exclusão"; setTimeout(()=>{ if(ui.confirm===id){ ui.confirm=null; b.textContent="excluir"; } },4000); return; }
@@ -2394,7 +2426,7 @@ const VD_ORIGENS = ["Indicação","Cliente atual","Site / inbound","Prospecção
 const VD_MOTIVOS = ["Preço","Prazo","Escolheu concorrente","Sem orçamento","Projeto adiado / cancelado","Sem retorno","Escopo não atendido","Outro"];
 const ui5 = { vdVista: store.get("vdVista","funil"), vdResp: store.get("vdResp","") };
 const vdEtapa = k => VD_ETAPAS.find(e=>e.k===k) || VD_ETAPAS[0];
-const vdHoje = () => new Date().toISOString().slice(0,10);
+const vdHoje = () => today();
 function vdCalc(o){
   const rec = o.tipo==="servico";
   const meses = rec ? Math.max(1, +o.meses||12) : 1;
@@ -2413,7 +2445,7 @@ function vdCalc(o){
 const vdValorTxt = (o,c) => c.rec ? `${brl(c.valorMes)}/mês × ${c.meses}` : brl(c.total);
 V.vendas = () => {
   const L = LIVE.oport;
-  const head_ = head("Funil de vendas", "Oportunidades de projetos e serviços em negociação: etapa, valor, probabilidade e próximo passo. Ao ganhar, vira projeto ou contrato com um clique.",
+  const head_ = head("Funil de vendas", "Oportunidades de projetos e serviços em negociação: etapa, valor, probabilidade e próximo passo. Ao marcar como ganho, a oportunidade vira projeto ou serviço e abre na tela certa, conforme o tipo.",
     `<div class="ctl">${readOnly()||!LIVE.db?"":`<button class="btn pri" id="vdNovo">Nova oportunidade</button>`}</div>`);
   if (L==null) return head_ + `${liveBanner()}<div class="empty">Carregando oportunidades…</div>`;
   const resps = [...new Set(L.map(o=>(o.responsavel||"").trim()).filter(Boolean))].sort();
@@ -2422,15 +2454,15 @@ V.vendas = () => {
   const ab = C.filter(x=>x.c.aberta);
   const pipe = sum(ab.map(x=>x.c.total)), pond = sum(ab.map(x=>x.c.pond));
   const hoje = new Date(), anoMes = d => d ? d.slice(0,7) : "";
-  const esteMes = hoje.toISOString().slice(0,7);
-  const fimTri = new Date(hoje.getFullYear(), hoje.getMonth()+3, 0).toISOString().slice(0,10);
+  const esteMes = today().slice(0,7);
+  const fimTri = ymdLocal(new Date(hoje.getFullYear(), hoje.getMonth()+3, 0));
   const triAb = ab.filter(x=>x.o.fechamento && x.o.fechamento<=fimTri);
   // conversão: últimos 12 meses de oportunidades encerradas
   const corte = Date.now()-365*864e5;
   const enc = C.filter(x=>["ganho","perdido"].includes(x.o.etapa) && (x.o.encerradoEm||x.o.atualizadoEm||0)>=corte);
   const gan = enc.filter(x=>x.o.etapa==="ganho"), per = enc.filter(x=>x.o.etapa==="perdido");
   const conv = enc.length ? gan.length/enc.length : null, convV = enc.length ? sum(gan.map(x=>x.c.total))/Math.max(1,sum(enc.map(x=>x.c.total))) : null;
-  const ganMes = C.filter(x=>x.o.etapa==="ganho" && x.o.encerradoEm && new Date(x.o.encerradoEm).toISOString().slice(0,7)===esteMes);
+  const ganMes = C.filter(x=>x.o.etapa==="ganho" && x.o.encerradoEm && ymdLocal(new Date(x.o.encerradoEm)).slice(0,7)===esteMes);
   const ciclo = gan.filter(x=>x.o.criadoEm&&x.o.encerradoEm).map(x=>(x.o.encerradoEm-x.o.criadoEm)/864e5);
   const alertas = ab.filter(x=>x.c.alerta);
   const kpi = (lab,val,sub) => `<div class="panel kpi"><span class="lab">${lab}</span><span class="val">${val}</span><span class="sub">${sub}</span></div>`;
@@ -2459,10 +2491,10 @@ V.vendas = () => {
   const lista = `<div class="tw"><table><thead><tr><th>Oportunidade / cliente</th><th style="text-align:left">Tipo</th><th style="text-align:left">Etapa</th><th>Valor</th><th>Prob.</th><th>Ponderado</th><th>Fechamento</th><th>Viabilidade</th><th style="text-align:left">Próximo passo</th><th></th></tr></thead><tbody>
     ${C.slice().sort((a,b)=>VD_ETAPAS.findIndex(e=>e.k===a.o.etapa)-VD_ETAPAS.findIndex(e=>e.k===b.o.etapa)||String(a.o.fechamento||"9").localeCompare(String(b.o.fechamento||"9"))).map(({o,c})=>`<tr>
       <td><b>${esc(o.titulo||"")}</b><div class="dim" style="font-size:12px">${esc(o.cliente||"")}${o.responsavel?` · ${esc(o.responsavel)}`:""}</div></td>
-      <td style="text-align:left">${c.rec?"Serviço":"Projeto"}</td><td style="text-align:left">${vdEtapa(o.etapa).t}${o.etapa==="perdido"&&o.motivoPerda?`<div class="dim" style="font-size:12px">${esc(o.motivoPerda)}</div>`:""}${o.convertido?`<div class="dim" style="font-size:12px">virou ${o.convertido==="servicos"?"contrato":"projeto"}</div>`:""}</td>
+      <td style="text-align:left">${c.rec?"Serviço":"Projeto"}</td><td style="text-align:left">${vdEtapa(o.etapa).t}${o.etapa==="perdido"&&o.motivoPerda?`<div class="dim" style="font-size:12px">${esc(o.motivoPerda)}</div>`:""}${o.convertido?`<div class="dim" style="font-size:12px">virou ${o.convertido==="servicos"?"serviço":"projeto"}</div>`:""}</td>
       <td>${vdValorTxt(o,c)}</td><td>${pc(c.prob,0)}</td><td>${c.aberta?brl(c.pond):"—"}</td><td class="${c.fechAtrasado?"neg":""}">${dt(o.fechamento)}</td><td>${pfPill(pfCalc(o.ficha,c.total))}</td>
       <td style="text-align:left">${esc(o.proxPasso||"")}${o.proxData?` <span class="${c.passoAtrasado?"neg":"dim"}">(${dt(o.proxData)})</span>`:""}</td>
-      <td>${ro?"":`<button class="linkbtn" data-vme="${o.id}">editar</button> <button class="linkbtn" data-vpf="${o.id}">viabilidade</button>${o.etapa==="ganho"&&!o.convertido?` <button class="linkbtn" data-vconv="${o.id}">gerar ${c.rec?"contrato":"projeto"}</button>`:""} <button class="linkbtn danger" data-vdel="${o.id}">excluir</button>`}</td></tr>`).join("")}
+      <td>${ro?"":`<button class="linkbtn" data-vme="${o.id}">editar</button> <button class="linkbtn" data-vpf="${o.id}">viabilidade</button>${o.etapa==="ganho"&&!o.convertido?` <button class="linkbtn" data-vconv="${o.id}">gerar ${c.rec?"serviço":"projeto"}</button>`:""} <button class="linkbtn danger" data-vdel="${o.id}">excluir</button>`}</td></tr>`).join("")}
   </tbody></table></div>`;
   const motivos = {}; per.forEach(x=>{ const k=x.o.motivoPerda||"Não informado"; motivos[k]=(motivos[k]||0)+1; });
   const origens = {}; C.forEach(x=>{ const k=x.o.origem||"Não informada"; (origens[k] ||= {n:0,g:0,v:0}); origens[k].n++; if(x.o.etapa==="ganho"){ origens[k].g++; origens[k].v+=x.c.total; } });
@@ -2488,7 +2520,7 @@ V.vendas = () => {
     <div class="panel"><h2>Por que perdemos <small>últimos 12 meses</small></h2>${per.length?`<div class="tw"><table><tbody>${Object.entries(motivos).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<tr><td>${esc(k)}</td><td>${n}</td><td class="dim">${pc(n/per.length,0)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">Nenhuma perda registrada.</div>`}</div>
     <div class="panel"><h2>De onde vêm os negócios <small>origem das oportunidades</small></h2><div class="tw"><table><thead><tr><th>Origem</th><th>Oport.</th><th>Ganhas</th><th>Valor ganho</th></tr></thead><tbody>${Object.entries(origens).sort((a,b)=>b[1].v-a[1].v||b[1].n-a[1].n).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.n}</td><td>${v.g}</td><td>${brl(v.v)}</td></tr>`).join("")}</tbody></table></div></div>
   </section>`:""}
-  <p class="src">O funil é a previsão comercial. Ao marcar como ganho, use “gerar projeto” ou “gerar contrato” para levar a oportunidade para Projetos ou Serviços; a receita só entra no DRE quando for faturada (Realização).</p>`;
+  <p class="src">O funil é a previsão comercial. O tipo da oportunidade (projeto ou serviço) define para onde ela vai ao ser ganha. A receita só entra no DRE quando for lançada no realizado.</p>`;
 };
 function vdForm(o, foco){
   o = o || {etapa:"prospeccao", tipo:"projeto", linha:(CANAIS[0]||{}).id, meses:12};
@@ -2504,7 +2536,7 @@ function vdForm(o, foco){
     ${sel("voEt","Etapa",VD_ETAPAS.map(e=>[e.k,`${e.t} (${e.p}%)`]),o.etapa)}
     ${inp("voProb","Probabilidade (%)",o.prob??"",'type="number" min="0" max="100" step="5" placeholder="padrão da etapa"')}
     <span id="voProj" style="display:contents">${inp("voValor","Valor do projeto (R$)",money(o.valor),'inputmode="decimal"')}</span>
-    <span id="voSrv" style="display:contents">${inp("voMensal","Valor mensal (R$)",money(o.valorMensal),'inputmode="decimal"')}${inp("voMeses","Meses previstos de contrato",o.meses??12,'type="number" min="1" step="1"')}</span>
+    <span id="voSrv" style="display:contents">${inp("voMensal","Valor mensal (R$)",money(o.valorMensal),'inputmode="decimal"')}${inp("voMeses","Meses de contrato",o.meses??12,'type="number" min="1" step="1"')}</span>
     ${inp("voFech","Fechamento previsto",o.fechamento,'type="date"')}
     ${sel("voOrig","Origem",[["",""],...VD_ORIGENS.map(x=>[x,x])],o.origem||"")}
     ${inp("voResp","Responsável",o.responsavel,'maxlength="80"')}
@@ -2528,23 +2560,24 @@ function vdForm(o, foco){
     if (["ganho","perdido"].includes(et) && !(o.id && ["ganho","perdido"].includes(o.etapa))) d.encerradoEm=Date.now();
     if (!["ganho","perdido"].includes(et)) d.encerradoEm=null;
     box.innerHTML="";
-    if (o.id) write(()=>LIVE.db.doc("oportunidades/"+o.id).set({...o, ...d}), "Oportunidade salva.");
-    else write(()=>LIVE.db.collection("oportunidades").add({...d, criadoEm:Date.now(), criadoPor:LIVE.me}), "Oportunidade adicionada.");
+    const ganhou = et==="ganho" && !o.convertido && o.etapa!=="ganho";
+    write(async()=>{ let id=o.id; const full={...o, ...d}; delete full.id;
+      if (id) await LIVE.db.doc("oportunidades/"+id).set(full); else id=(await LIVE.db.collection("oportunidades").add({...full, criadoEm:Date.now(), criadoPor:LIVE.me})).id;
+      if (ganhou) await vdConverter({...full, id}); }, o.id?"Oportunidade salva.":"Oportunidade adicionada.");
   };
 }
 function vdSet(o, patch, msg){ write(()=>LIVE.db.doc("oportunidades/"+o.id).set({...o, ...patch, atualizadoEm:Date.now(), atualizadoPor:LIVE.me}), msg); }
+/* cria o projeto ou o serviço a partir da oportunidade ganha e abre o detalhe */
 function vdConverter(o){
-  const c=vdCalc(o); const hoje=vdHoje();
-  if (c.rec){
-    const d={cliente:o.cliente||o.titulo, servico:o.titulo, linha:o.linha, status:"ativo", valorMensal:c.valorMes, custoMensal:null, horasMes:null, horasUsadas:null,
-      inicio:hoje, fim:new Date(new Date().setMonth(new Date().getMonth()+c.meses)).toISOString().slice(0,10), renovaAuto:false, mesReajuste:null, indice:"",
-      responsavel:o.responsavel||"", obs:`Gerado do funil de vendas (${o.titulo}). ${o.obs||""}`.trim(), origemOport:o.id, criadoEm:Date.now(), criadoPor:LIVE.me, atualizadoEm:Date.now(), atualizadoPor:LIVE.me};
-    write(async()=>{ await LIVE.db.collection("servicos").add(d); await LIVE.db.doc("oportunidades/"+o.id).set({...o, convertido:"servicos", atualizadoEm:Date.now()}); }, "Contrato criado em Serviços: complete custo, horas e reajuste lá.");
-  } else {
-    const fi=o.ficha||{}; const d={nome:o.titulo, cliente:o.cliente||"", linha:o.linha, status:"andamento", responsavel:o.responsavel||"", inicio:fi.inicio||hoje, fim:fi.fim||null, ...(o.ficha?{ficha:o.ficha}:{}), valor:c.total, faturado:0,
-      custoPrev:null, custoReal:0, horasPrev:null, horasReal:0, avanco:0, obs:`Gerado do funil de vendas. ${o.obs||""}`.trim(), origemOport:o.id, criadoEm:Date.now(), criadoPor:LIVE.me, atualizadoEm:Date.now(), atualizadoPor:LIVE.me};
-    write(async()=>{ await LIVE.db.collection("projetos").add(d); await LIVE.db.doc("oportunidades/"+o.id).set({...o, convertido:"projetos", atualizadoEm:Date.now()}); }, "Projeto criado em Projetos: complete custo e horas previstos lá.");
-  }
+  const c=vdCalc(o), hoje=vdHoje(), fi=o.ficha||{}, ini=fi.inicio||hoje, agora=Date.now();
+  const comum={linha:o.linha, responsavel:o.responsavel||"", ...(o.ficha?{ficha:o.ficha}:{}), ...(o.plano?{plano:o.plano}:{}), obs:`Gerado do funil de vendas. ${o.obs||""}`.trim(), origemOport:o.id, criadoEm:agora, criadoPor:LIVE.me, atualizadoEm:agora, atualizadoPor:LIVE.me};
+  const col=c.rec?"servicos":"projetos";
+  const fimSrv=()=>{ const k=eqYm(ini)+c.meses-1; return `${Math.floor(k/12)}-${pad2(k%12+1)}-${pad2(new Date(Math.floor(k/12),k%12+1,0).getDate())}`; };
+  const d = c.rec
+    ? {...comum, cliente:o.cliente||"", servico:o.titulo, status:"ativo", valorMensal:c.valorMes, custoMensal:null, horasMes:null, horasUsadas:null, inicio:ini, fim:fimSrv(), renovaAuto:false, mesReajuste:null, indice:""}
+    : {...comum, nome:o.titulo, cliente:o.cliente||"", status:"andamento", inicio:ini, fim:fi.fim||null, valor:c.total, faturado:0, custoPrev:pfCalc(fi,0).exec||null, custoReal:0, horasPrev:null, horasReal:0, avanco:0};
+  return write(async()=>{ const ref=await LIVE.db.collection(col).add(d); await LIVE.db.doc("oportunidades/"+o.id).update({convertido:col, convertidoId:ref.id, atualizadoEm:Date.now()});
+    (c.rec?ui4:ui3).sel=ref.id; location.hash="#"+col; }, c.rec?"Serviço criado.":"Projeto criado.");
 }
 function bindVendas(){
   const main=document.getElementById("main"); const byId=id=>LIVE.oport.find(x=>x.id===id);
@@ -2557,9 +2590,10 @@ function bindVendas(){
   main.querySelectorAll("[data-vpf]").forEach(b=>b.onclick=()=>pfForm("oportunidades", byId(b.dataset.vpf), "vdFormBox"));
   main.querySelectorAll("[data-vwin]").forEach(b=>b.onclick=()=>{ const o=byId(b.dataset.vwin); const pf=pfCalc(o.ficha,vdCalc(o).total);
     if((!pf.avaliado||pf.nota<55) && b.dataset.c!=="1"){ b.dataset.c="1"; b.textContent=pf.avaliado?`nota ${pf.nota} (não aprovar): confirmar ganho?`:"sem análise de viabilidade: confirmar ganho?"; setTimeout(()=>{ b.dataset.c=""; b.textContent="ganho"; },5000); return; }
-    vdSet(o,{etapa:"ganho", prob:null, encerradoEm:Date.now()}, "Oportunidade ganha. Em Lista, use “gerar projeto/contrato”."); });
+    b.disabled=true; const g={...o, etapa:"ganho", prob:null, encerradoEm:Date.now()};
+    write(async()=>{ await LIVE.db.doc("oportunidades/"+o.id).update({etapa:"ganho", prob:null, encerradoEm:g.encerradoEm, atualizadoEm:Date.now(), atualizadoPor:LIVE.me}); if (!o.convertido) await vdConverter(g); }, "Oportunidade ganha."); });
   main.querySelectorAll("[data-vlose]").forEach(b=>b.onclick=()=>{ const o=byId(b.dataset.vlose); vdForm({...o, etapa:"perdido"}, "voMot"); });
-  main.querySelectorAll("[data-vconv]").forEach(b=>b.onclick=()=>{ const o=byId(b.dataset.vconv); if(b.dataset.c!=="1"){ b.dataset.c="1"; b.textContent="confirmar"; setTimeout(()=>{ b.dataset.c=""; b.textContent=vdCalc(o).rec?"gerar contrato":"gerar projeto"; },4000); return; } b.disabled=true; vdConverter(o); });
+  main.querySelectorAll("[data-vconv]").forEach(b=>b.onclick=()=>{ const o=byId(b.dataset.vconv); if(b.dataset.c!=="1"){ b.dataset.c="1"; b.textContent="confirmar"; setTimeout(()=>{ b.dataset.c=""; b.textContent=vdCalc(o).rec?"gerar serviço":"gerar projeto"; },4000); return; } b.disabled=true; vdConverter(o); });
   main.querySelectorAll("[data-vdel]").forEach(b=>b.onclick=()=>{ const id=b.dataset.vdel; if(ui.confirm!==id){ ui.confirm=id; b.textContent="confirmar exclusão"; setTimeout(()=>{ if(ui.confirm===id){ ui.confirm=null; b.textContent="excluir"; } },4000); return; }
     ui.confirm=null; write(()=>LIVE.db.doc("oportunidades/"+id).delete(), "Oportunidade excluída."); });
 }
@@ -2618,16 +2652,21 @@ function pfCalc(f, valor){
 const pfPill = c => c.avaliado ? `<span class="pill p-${c.dec.k==="top"?"fav":c.dec.k}" title="E ${c.E} · N ${c.N}">${c.dec.k==="top"?"★ ":""}${c.nota} · ${c.dec.t}</span>` : `<span class="pill" style="opacity:.7">sem análise</span>`;
 
 /* itens da carteira: projetos ativos + oportunidades abertas do funil */
-function pfItens(){
-  const P = (LIVE.projetos||[]).filter(p=>PRJ_ATIVO(p.status)).map(p=>({tipo:"ativo", col:"projetos", d:p, id:p.id, nome:p.nome, cliente:p.cliente, valor:pfN(p.valor), prob:1, ini:p.inicio||(p.ficha||{}).inicio, fim:p.fim||(p.ficha||{}).fim, f:p.ficha||{}}));
-  const O = (LIVE.oport||[]).filter(o=>VD_ABERTAS.includes(o.etapa)).map(o=>{ const c=vdCalc(o); return {tipo:"neg", col:"oportunidades", d:o, id:o.id, nome:o.titulo, cliente:o.cliente, valor:c.total, prob:c.prob, etapa:o.etapa, ini:(o.ficha||{}).inicio, fim:(o.ficha||{}).fim, f:o.ficha||{}}; });
-  return [...P, ...O].map(x=>({...x, c:pfCalc(x.f, x.valor)}));
+function pfItens(todos){
+  const P = (LIVE.projetos||[]).filter(p=>todos||PRJ_ATIVO(p.status)).map(p=>({tipo:"ativo", col:"projetos", d:p, id:p.id, nome:p.nome, cliente:p.cliente, valor:pfN(p.valor), prob:1, ini:p.inicio||(p.ficha||{}).inicio, fim:p.fim||(p.ficha||{}).fim, f:p.ficha||{}}));
+  const S = (LIVE.servicos||[]).filter(s=>todos||SRV_ATIVO(s.status)).map(s=>({tipo:"ativo", serv:true, col:"servicos", d:s, id:s.id, nome:s.servico||s.cliente, cliente:s.servico?s.cliente:"", valor:srvTotal(s), prob:1, ini:s.inicio, fim:s.fim, cont:SRV_ATIVO(s.status)&&(!s.fim||!!s.renovaAuto), f:s.ficha||{}}));
+  const O = (LIVE.oport||[]).filter(o=>VD_ABERTAS.includes(o.etapa)).map(o=>{ const c=vdCalc(o); return {tipo:"neg", serv:c.rec, col:"oportunidades", d:o, id:o.id, nome:o.titulo, cliente:o.cliente, valor:c.total, prob:c.prob, etapa:o.etapa, ini:(o.ficha||{}).inicio, fim:(o.ficha||{}).fim, f:o.ficha||{}}; });
+  return [...P, ...S, ...O].map(x=>({...x, c:pfCalc(x.f, x.valor)}));
 }
-/* receita linear pela vigência, por mês do ano */
+/* receita do ano por mês: linear pela vigência (serviço contínuo: mensalidade), ou o valor anual do plano plurianual quando informado */
 function pfReceitaAno(it, ano){
-  const a=pfYm(it.ini), b=pfYm(it.fim); if (a==null || b==null || b<a || !it.valor) return null;
-  const mensal = it.valor/(b-a+1);
-  return Array.from({length:12},(_,i)=>{ const k=ano*12+i; return k>=a && k<=b ? mensal : 0; });
+  const a=pfYm(it.ini), b=it.cont?null:pfYm(it.fim), pl=((it.d||{}).plano||{})[ano];
+  const temVig = it.cont ? true : !(a==null || b==null || b<a);
+  if (!temVig && pl==null) return null;
+  const ativo = i => { const k=ano*12+i; return temVig && (a==null||k>=a) && (b==null||k<=b); };
+  if (pl!=null){ const n=zeros().filter((_,i)=>ativo(i)).length; return zeros().map((_,i)=> n ? (ativo(i)?pl/n:0) : pl/12); }
+  const mensal = it.cont ? pfN(it.d.valorMensal) : it.valor/(b-a+1);
+  return zeros().map((_,i)=>ativo(i)?mensal:0);
 }
 /* meses de sobreposição entre dois períodos */
 function pfOverlap(i1,f1,i2,f2){ const a=Math.max(pfYm(i1)??-1e9, pfYm(i2)??-1e9), b=Math.min(pfYm(f1)??1e9, pfYm(f2)??1e9); return b>=a && a>-1e9 && b<1e9 ? b-a+1 : 0; }
@@ -2635,7 +2674,7 @@ const pfEqMensalAno = (e, ano) => Array.from({length:12},(_,i)=>{ const k=ano*12
 
 V.portfolio = () => {
   const ro = readOnly()||!LIVE.db;
-  const head_ = head("Portfólio de projetos", "Visão integrada da carteira: projetos ativos e propostas em negociação, estrutura financeira por rubrica, nota de viabilidade, receita pela vigência, metas e equipe.",
+  const head_ = head("Portfólio de projetos", "Carteira contratada e em negociação: prazo, valor, margem, decisão de viabilidade e receita ano a ano.",
     `<div class="ctl"><label for="pfAno">Ano</label><select id="pfAno">${[0,1,2,3].map(k=>new Date().getFullYear()+k-1).map(a=>`<option ${a===ui6.pfAno?"selected":""}>${a}</option>`).join("")}</select></div>`);
   if (LIVE.projetos==null || LIVE.oport==null) return head_ + `${liveBanner()}<div class="empty">Carregando carteira…</div>`;
   const ano = ui6.pfAno, I = pfItens(), at = I.filter(x=>x.tipo==="ativo"), ng = I.filter(x=>x.tipo==="neg");
@@ -2646,61 +2685,50 @@ V.portfolio = () => {
   const kpi = (lab,val,sub) => `<div class="panel kpi"><span class="lab">${lab}</span><span class="val">${val}</span><span class="sub">${sub}</span></div>`;
   const semFicha = I.filter(x=>!x.c.avaliado).length;
   const b2 = sum(at.map(x=>(x.c.R.find(r=>r.k==="B")||{}).n||0));
-  // tabela consolidada
-  const row = x => { const c=x.c, arq=PF_ARQ.find(a=>a.k===x.f.arq);
-    return `<tr><td><b>${esc(x.nome||"")}</b><div class="dim" style="font-size:12px">${esc(x.cliente||"")}${x.tipo==="neg"?` · ${esc(vdEtapa(x.etapa).t)} (${pc(x.prob,0)})`:""}</div></td>
-      <td style="text-align:left">${arq?`${arq.k} · ${esc(arq.t)}`:`<span class="dim">A definir</span>`}</td><td style="text-align:left">${esc(x.f.fonte||"—")}</td><td>${pfVig(x.ini,x.fim)}</td>
-      <td>${brlK(x.valor)}${c.difValor && Math.abs(c.difValor)>1?`<div class="dim" style="font-size:11px" title="Soma das rubricas diferente do valor">rubricas ${brlK(c.tot)}</div>`:""}</td>
-      <td class="${c.mexec<0?"neg":""}">${c.temFin?brlK(c.mexec):"—"}</td><td>${c.temFin?brlK(c.neg):"—"}</td><td class="${c.margem<0?"neg":""}"><b>${c.temFin?brlK(c.margem):"—"}</b></td><td>${c.pct!=null&&c.temFin?pc(c.pct,0):"—"}</td>
-      <td>${c.avaliado?`<span class="dim" style="font-size:12px">E ${c.E} · N ${c.N}</span>`:""}</td><td>${pfPill(c)}</td>
-      <td style="text-align:left;font-size:12px" class="wrap">${esc(x.f.acao||"")}</td>
+  // carteira com a vigência em Gantt
+  const ex = gtEixo(I.flatMap(x=>[x.ini,x.fim])), fimEixo = I.map(x=>x.fim).filter(Boolean).sort().pop();
+  const row = x => { const c=x.c, nome=`<b>${esc(x.nome||"")}</b>`;
+    return `<tr><td>${x.tipo==="ativo"?`<button class="linkbtn" data-abre2="${x.col}|${x.id}">${nome}</button>`:nome}<div class="dim" style="font-size:12px">${esc(x.cliente||"")}${x.tipo==="neg"?`${x.cliente?" · ":""}${esc(vdEtapa(x.etapa).t)} (${pc(x.prob,0)})`:""}</div></td>
+      <td class="gtd">${ex?gtBarra(ex,x.ini,x.cont?(x.fim>fimEixo?x.fim:fimEixo):x.fim,{cls:x.tipo==="neg"?"neg":"cheia",titulo:x.nome}):`<span class="dim">A definir</span>`}<div class="dim" style="font-size:11px">${pfVig(x.ini,x.fim)}</div></td>
+      <td>${brlK(x.valor)}</td><td class="${c.mexec<0?"neg":""}">${c.temFin?brlK(c.mexec):"—"}</td><td>${c.temFin?brlK(c.neg):"—"}</td><td class="${c.margem<0?"neg":""}"><b>${c.temFin?brlK(c.margem):"—"}</b></td><td>${pfPill(c)}</td>
       <td>${ro?"":`<button class="linkbtn" data-pfv="${x.col}|${x.id}">viabilidade</button>`}</td></tr>`; };
-  const subt = (lab, arr) => { const v=sum(arr.map(x=>x.valor)), me=sum(arr.map(x=>x.c.mexec)), n=sum(arr.map(x=>x.c.neg)), m=me+n, p=wPct(arr), nt=wNota(arr);
-    return `<tr class="tot"><td>${lab} · ${arr.length}</td><td></td><td></td><td></td><td>${brlK(v)}</td><td class="${me<0?"neg":""}">${brlK(me)}</td><td>${brlK(n)}</td><td>${brlK(m)}</td><td>${p!=null?pc(p,0):"—"}</td><td></td><td>${nt!=null?`${nf0.format(nt)} <span class="dim" style="font-size:11px">média pond.</span>`:""}</td><td></td><td></td></tr>`; };
-  const thead = `<thead><tr><th>Projeto / parceiro</th><th style="text-align:left">Arquitetura</th><th style="text-align:left">Fonte</th><th>Vigência</th><th>Valor</th><th>Margem execução</th><th>Negócio (tipo 2)</th><th>Margem total</th><th>%</th><th>E · N</th><th>Nota · decisão</th><th style="text-align:left">Estratégia</th><th></th></tr></thead>`;
-  const ord = arr => arr.slice().sort((a,b)=>(b.c.avaliado-a.c.avaliado)||(b.c.nota-a.c.nota)||(b.valor-a.valor));
-  const tabela = I.length ? `<div class="tw"><table>${thead}<tbody>
-      <tr><td colspan="13" style="text-align:left" class="dim"><b>Ativos · em execução</b></td></tr>${ord(at).map(row).join("")||`<tr><td colspan="13" class="dim" style="text-align:left">Nenhum projeto ativo.</td></tr>`}${at.length?subt("Carteira ativa", at):""}
-      <tr><td colspan="13" style="text-align:left" class="dim"><b>Em negociação · não contratados</b></td></tr>${ord(ng).map(row).join("")||`<tr><td colspan="13" class="dim" style="text-align:left">Nenhuma oportunidade aberta no funil.</td></tr>`}${ng.length?subt("Em negociação", ng):""}
-    </tbody></table></div>` : `<div class="empty">Nenhum projeto ativo nem oportunidade aberta. Cadastre em Projetos e no Funil de vendas.</div>`;
-  // matriz Execução × Negócio
-  const av = I.filter(x=>x.c.avaliado), vmax = Math.max(1, ...av.map(x=>x.valor));
-  const grupos = Object.values(av.reduce((m,x)=>{ const k=x.c.E+"|"+x.c.N; (m[k] ||= {E:x.c.E, N:x.c.N, nota:x.c.nota, xs:[]}).xs.push(x); return m; },{}));
-  const W=520, H=300, pl=40, pb=30, pt=12, pr=12, sx=v=>pl+(W-pl-pr)*v/100, sy=v=>H-pb-(H-pb-pt)*v/100;
-  const cor = k => k==="top"||k==="fav" ? "var(--good)" : k==="ate" ? "var(--warn)" : "var(--bad)";
-  const matriz = av.length ? `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:620px;height:auto" role="img" aria-label="Matriz execução por negócio">
-      <rect x="${sx(60)}" y="${sy(100)}" width="${sx(100)-sx(60)}" height="${sy(50)-sy(100)}" fill="var(--good)" opacity=".08"/>
-      <rect x="${sx(0)}" y="${sy(100)}" width="${sx(60)-sx(0)}" height="${sy(0)-sy(100)}" fill="var(--bad)" opacity=".06"/>
-      <line x1="${sx(60)}" y1="${sy(0)}" x2="${sx(60)}" y2="${sy(100)}" stroke="var(--line)" stroke-dasharray="4 3"/><line x1="${sx(0)}" y1="${sy(50)}" x2="${sx(100)}" y2="${sy(50)}" stroke="var(--line)" stroke-dasharray="4 3"/>
-      <line x1="${sx(0)}" y1="${sy(0)}" x2="${sx(100)}" y2="${sy(0)}" stroke="var(--muted)"/><line x1="${sx(0)}" y1="${sy(0)}" x2="${sx(0)}" y2="${sy(100)}" stroke="var(--muted)"/>
-      ${[0,25,50,75,100].map(v=>`<text x="${sx(v)}" y="${H-pb+14}" font-size="10" text-anchor="middle" fill="currentColor" opacity=".6">${v}</text><text x="${pl-6}" y="${sy(v)+3}" font-size="10" text-anchor="end" fill="currentColor" opacity=".6">${v}</text>`).join("")}
-      <text x="${(W+pl)/2}" y="${H-2}" font-size="11" text-anchor="middle" fill="currentColor" opacity=".75">Execução (E) · atende o projeto</text>
-      <text x="12" y="${(H-pb)/2}" font-size="11" text-anchor="middle" fill="currentColor" opacity=".75" transform="rotate(-90 12 ${(H-pb)/2})">Negócio (N) · fica para a empresa</text>
-      <text x="${sx(98)}" y="${sy(96)}" font-size="10" text-anchor="end" fill="var(--good)">aprovar / prioridade</text><text x="${sx(2)}" y="${sy(96)}" font-size="10" fill="var(--bad)">E &lt; 60: não aprovar</text>
-      ${grupos.map(g=>{ const cx=sx(Math.min(100,g.E)), cy=sy(Math.min(100,g.N)), lado=g.E>70?-1:1;
-        const bol=g.xs.map((x,j)=>{ const r=5+14*Math.sqrt(x.valor/vmax), dx=(j-(g.xs.length-1)/2)*6; return `<circle cx="${cx+dx}" cy="${cy}" r="${r}" fill="${cor(x.c.dec.k)}" fill-opacity="${x.tipo==="neg"?".18":".45"}" stroke="${cor(x.c.dec.k)}" ${x.tipo==="neg"?'stroke-dasharray="3 2"':""}><title>${esc(x.nome)} · E ${x.c.E} · N ${x.c.N} · nota ${x.c.nota} · ${brlK(x.valor)}</title></circle>`; }).join("");
-        const nomes=g.xs.map(x=>String(x.nome||"").split(" (")[0].slice(0,26)), lin=nomes.length>4?[...nomes.slice(0,3), `+${nomes.length-3}`]:nomes, ty=cy-((lin.length-1)*11)/2;
-        const tx=cx+lado*26; return `<g>${bol}<text x="${tx}" y="${ty}" font-size="10" fill="currentColor" text-anchor="${lado<0?"end":"start"}">${lin.map((t,k)=>`<tspan x="${tx}" dy="${k?11:3}">${esc(t)}</tspan>`).join("")}</text><text x="${cx}" y="${cy+3}" font-size="9" text-anchor="middle" fill="currentColor" font-weight="600">${g.nota}</text></g>`; }).join("")}
-    </svg><p class="src">Bolha cheia: ativo; tracejada: em negociação. Tamanho = valor. Faixa verde: E ≥ 60 e N ≥ 50.</p>` : `<div class="empty">Nenhum projeto com nota ainda. Use “viabilidade” na tabela para avaliar.</div>`;
+  const subt = (lab, arr) => { const me=sum(arr.map(x=>x.c.mexec)), n=sum(arr.map(x=>x.c.neg));
+    return `<tr class="tot"><td>${lab} · ${arr.length}</td><td></td><td>${brlK(sum(arr.map(x=>x.valor)))}</td><td class="${me<0?"neg":""}">${brlK(me)}</td><td>${brlK(n)}</td><td>${brlK(me+n)}</td><td></td><td></td></tr>`; };
+  const ord = arr => arr.slice().sort((a,b)=>String(a.ini||"9").localeCompare(String(b.ini||"9"))||(b.valor-a.valor));
+  const bloco = (t, arr, vazio) => arr.length||vazio ? `<tr><td colspan="8" class="dim"><b>${t}</b></td></tr>${ord(arr).map(row).join("")||`<tr><td colspan="8" class="dim">${vazio}</td></tr>`}${arr.length?subt("Subtotal",arr):""}` : "";
+  const tabela = I.length ? `<div class="tw"><table class="gtt"><thead><tr><th>Projeto / cliente</th><th class="gtd">${ex?gtCab(ex):"Vigência"}</th><th>Valor total</th><th>Margem de execução</th><th>Margem do negócio</th><th>Margem total</th><th>Nota · decisão</th><th></th></tr></thead><tbody>
+      ${bloco("Projetos em execução", at.filter(x=>!x.serv), "Nenhum projeto ativo.")}${bloco("Serviços contratados", at.filter(x=>x.serv))}${bloco("Em negociação", ng, "Nenhuma oportunidade aberta no funil.")}
+    </tbody></table></div><p class="src">Barra cheia: contratado · tracejada: em negociação · linha vertical: hoje.</p>` : `<div class="empty">Nenhum projeto ativo nem oportunidade aberta. Cadastre em Projetos e no Funil de vendas.</div>`;
   // por arquitetura
   const porArq = [...PF_ARQ.map(a=>a.k), ""].map(k=>{ const xs=I.filter(x=>(x.f.arq||"")===k); return {k, a:PF_ARQ.find(a=>a.k===k), xs, v:sum(xs.map(x=>x.valor)), m:sum(xs.map(x=>x.c.margem)), nt:wNota(xs)}; }).filter(x=>x.xs.length);
-  // receita do ano pela vigência
+  // receita do ano: projetos e serviços, contratado e em negociação (× probabilidade)
   const linhasRec = I.map(x=>({x, r:pfReceitaAno(x, ano)}));
   const semVig = linhasRec.filter(l=>!l.r).map(l=>l.x);
-  const recAt = Array.from({length:12},(_,i)=>sum(linhasRec.filter(l=>l.r&&l.x.tipo==="ativo").map(l=>l.r[i])));
-  const recNg = Array.from({length:12},(_,i)=>sum(linhasRec.filter(l=>l.r&&l.x.tipo==="neg").map(l=>l.r[i]*l.x.prob)));
-  let orc=null; try{ const {P:Pl}=planYear(ano); orc=Array.from({length:12},(_,i)=>sum(CANAIS.map(ch=>(Pl[ch.receita]||[])[i]||0))); if(!orc.some(v=>v)) orc=null; }catch(e){}
-  const tMax = Math.max(1, ...recAt.map((v,i)=>v+recNg[i]), ...(orc||[0]));
-  const totAno = sum(recAt)+sum(recNg);
-  let queda=null; for (let i=1;i<12;i++){ const a=recAt[i-1]+recNg[i-1], b=recAt[i]+recNg[i]; if (a>0 && b < a*0.6 && (!queda || (a-b)/a > queda.p)) queda={i, p:(a-b)/a}; }
-  const barras = `<div style="display:grid;grid-template-columns:repeat(12,1fr);gap:6px;align-items:end;height:180px;margin-top:8px">${recAt.map((v,i)=>`<div style="display:flex;flex-direction:column;justify-content:flex-end;height:100%;position:relative" title="${MF[i]}: contratada ${brl(v)} · negociação ponderada ${brl(recNg[i])}${orc?` · orçado ${brl(orc[i])}`:""}">
-      ${orc?`<div style="position:absolute;left:-2px;right:-2px;bottom:${100*orc[i]/tMax}%;border-top:2px dashed var(--fg);opacity:.6"></div>`:""}
-      <div style="height:${100*recNg[i]/tMax}%;background:var(--accent);opacity:.35;border-radius:3px 3px 0 0"></div><div style="height:${100*v/tMax}%;background:var(--accent);border-radius:${recNg[i]?0:"3px 3px"} 0 0"></div></div>`).join("")}</div>
-    <div style="display:grid;grid-template-columns:repeat(12,1fr);gap:6px;font-size:11px;text-align:center" class="dim">${M.map((m,i)=>`<div>${m}<br>${brlK(recAt[i]+recNg[i])}</div>`).join("")}</div>`;
+  const recM = f => zeros().map((_,i)=>sum(linhasRec.filter(l=>l.r&&f(l.x)).map(l=>l.r[i]*l.x.prob)));
+  const rPA=recM(x=>x.tipo==="ativo"&&!x.serv), rSA=recM(x=>x.tipo==="ativo"&&x.serv), rPN=recM(x=>x.tipo==="neg"&&!x.serv), rSN=recM(x=>x.tipo==="neg"&&x.serv);
+  const recT = zeros().map((_,i)=>rPA[i]+rSA[i]+rPN[i]+rSN[i]), tMax=Math.max(1,...recT), totAno=sum(recT);
+  const segs=[[rPA,"var(--accent)",1,"Projetos contratados"],[rPN,"var(--accent)",.35,"Projetos em negociação × probabilidade"],[rSA,"var(--c2)",1,"Serviços contratados"],[rSN,"var(--c2)",.35,"Serviços em negociação × probabilidade"]].filter(s=>sum(s[0]));
+  const barras = `<div class="tw"><div style="min-width:760px"><div style="display:grid;grid-template-columns:repeat(12,1fr);gap:6px;align-items:end;height:180px;margin-top:8px">${recT.map((_,i)=>`<div style="display:flex;flex-direction:column-reverse;height:100%" title="${MF[i]}: ${segs.map(s=>`${s[3]} ${brl(s[0][i])}`).join(" · ")}">${segs.map(([v,c,o])=>`<div style="height:${100*v[i]/tMax}%;background:${c};opacity:${o}"></div>`).join("")}</div>`).join("")}</div>
+    <div style="display:grid;grid-template-columns:repeat(12,1fr);gap:6px;font-size:11px;text-align:center" class="dim">${M.map((m,i)=>`<div>${m}<br>${brlK(recT[i])}</div>`).join("")}</div></div></div>
+    <div class="legend">${segs.map(([,c,o,t])=>`<span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${c};opacity:${o}"></i> ${t}</span>`).join("")}</div>`;
+  // plano plurianual
+  const yy = d => d ? +d.slice(0,4) : null, anoHoje=new Date().getFullYear();
+  const ys = I.flatMap(x=>[yy(x.ini),yy(x.fim),...Object.keys((x.d.plano||{})).map(Number)]).filter(Boolean);
+  const y0=Math.min(anoHoje,...ys), y1=Math.min(y0+11, Math.max(anoHoje+2,...ys)), anosP=Array.from({length:y1-y0+1},(_,k)=>y0+k);
+  const ed=ui6.pfPlanoEdit&&!ro, valA=(x,y)=>sum(pfReceitaAno(x,y)||[0]);
+  const linP = x => { const pl=x.d.plano||{}, tem=Object.keys(pl).length, dif=x.valor-sum(anosP.map(y=>valA(x,y)));
+    return `<tr><td>${esc(x.nome||"")}${x.tipo==="neg"?` <span class="chip" title="Em negociação: entra no subtotal pela probabilidade">negociação ${pc(x.prob,0)}</span>`:""}</td><td>${brlK(x.valor)}</td>${anosP.map(y=>{ const v=valA(x,y); return ed?`<td><input class="inl num" data-pl="${x.col}|${x.id}|${y}" value="${pl[y]!=null?nf2.format(pl[y]):""}" placeholder="${nf0.format(v)}" inputmode="decimal" style="width:104px" aria-label="${esc(x.nome||"")} em ${y}"></td>`:`<td ${pl[y]!=null?`title="Valor planejado à mão"`:""}>${v?brlK(v):"—"}${pl[y]!=null?` <span class="dim">✎</span>`:""}</td>`; }).join("")}<td class="${tem&&!x.cont&&Math.abs(dif)>1?"neg":"dim"}">${x.cont?"contínuo":!tem||Math.abs(dif)<=1?"—":`${dif>0?"faltam":"sobram"} ${brlK(Math.abs(dif))}`}</td></tr>`; };
+  const totP = (t,xs) => `<tr class="tot"><td>${t}</td><td>${brlK(sum(xs.map(x=>x.valor*x.prob)))}</td>${anosP.map(y=>`<td>${brlK(sum(xs.map(x=>valA(x,y)*x.prob)))}</td>`).join("")}<td></td></tr>`;
+  const Ip=ord(I.filter(x=>!x.serv)), Is=ord(I.filter(x=>x.serv)), metaR=((LIVE.pfDoc||{}).metas||{}).receita||{};
+  const plurianual = I.length ? `<div class="tw"><table><thead><tr><th>Projeto / serviço</th><th>Valor</th>${anosP.map(y=>`<th>${y}</th>`).join("")}<th>A distribuir</th></tr></thead><tbody>
+      ${Ip.map(linP).join("")}${totP("Subtotal projetos",Ip)}${Is.map(linP).join("")}${totP("Subtotal serviços",Is)}${totP("Total",I)}
+      ${anosP.some(y=>metaR[y])?`<tr><td class="dim">Meta de receita</td><td></td>${anosP.map(y=>`<td class="dim">${metaR[y]?brlK(+metaR[y]):"—"}</td>`).join("")}<td></td></tr>`:""}</tbody></table></div>
+    ${ro?"":`<div class="actions">${ed?`<button class="btn sm pri" id="pfPlSave">Salvar plano</button><button class="btn sm" id="pfPlCanc">Cancelar</button><span class="dim" style="font-size:12px">Deixe vazio para usar o valor calculado pela vigência.</span>`:`<button class="btn sm" id="pfPlEd">Editar valores por ano</button>`}</div>`}
+    <p class="src">Sem valor digitado, a receita é distribuída por igual nos meses da vigência. Negociações entram nos subtotais e no total pela probabilidade.</p>` : `<div class="empty">Sem projetos nem serviços.</div>`;
   // metas
   const doc = LIVE.pfDoc || {}, metas = doc.metas || {}, anos = doc.anos || [2027,2028,2029];
   const enc = (LIVE.oport||[]).filter(o=>["ganho","perdido"].includes(o.etapa) && (o.encerradoEm||0) >= Date.now()-365*864e5);
-  const atual = {receita:vAt, projetos:at.length, margem: wPct(at)!=null ? wPct(at)*100 : null, conv: enc.length ? 100*enc.filter(o=>o.etapa==="ganho").length/enc.length : null};
+  const atual = {receita:vAt, projetos:at.filter(x=>!x.serv).length, margem: wPct(at)!=null ? wPct(at)*100 : null, conv: enc.length ? 100*enc.filter(o=>o.etapa==="ganho").length/enc.length : null};
   const fmtI = (ind, v) => v==null||v==="" ? "—" : ind.f==="brl" ? brlK(+v) : ind.f==="pct" ? `${ind.min?"≥ ":""}${nf0.format(+v)}%` : ind.f==="x" ? nf2.format(+v).replace(/0$/,"") : nf0.format(+v);
   const metaAno = metas.receita ? pfN(metas.receita[String(ano)]) : 0;
   const gap = metaAno ? metaAno - vAt - vNg : null;
@@ -2718,7 +2746,7 @@ V.portfolio = () => {
       <td>${ro?"":`<button class="linkbtn" data-pfae="${i}">editar</button> <button class="linkbtn danger" data-pfad="${i}">excluir</button>`}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">Nenhuma ação registrada para ampliar a carteira.</div>`;
   // equipe
   const EQ = LIVE.equipe || [];
-  const prjNome = id => id==="estrutura" ? "Estrutura" : ((LIVE.projetos||[]).find(p=>p.id===id)||{}).nome || "—";
+  const prjNome = nomeAlvo;
   const tri = e => { const m=pfEqMensalAno(e, ano); return [0,1,2,3].map(q=>sum(m.slice(q*3,q*3+3))); };
   const alvo1 = e => (eqPeriodos(e)[0]||{}).alvo || "estrutura";
   const eqOrd = EQ.slice().sort((a,b)=>(alvo1(a)==="estrutura"?0:1)-(alvo1(b)==="estrutura"?0:1) || prjNome(alvo1(a)).localeCompare(prjNome(alvo1(b))) || String(a.pessoa).localeCompare(String(b.pessoa)));
@@ -2729,65 +2757,57 @@ V.portfolio = () => {
   const expBtn = id => ro ? `<span class="pill ${eqR.exp?"p-fav":"p-ate"}">${eqR.exp?"Expurgo ligado":"Custo integral"}</span>` : `<button class="btn sm ${eqR.exp?"pri":""}" id="${id}" aria-pressed="${eqR.exp}" title="Liga/desliga a retirada, do orçamento, dos meses em que a pessoa está coberta por projeto">${eqR.exp?"Expurgo ligado: só meses fora de projeto":"Expurgo desligado: custo integral do time"}</button>`;
   const eqTri = [0,1,2,3].map(q=>sum(EQ.map(e=>tri(e)[q])));
   const eqTab = EQ.length ? `<div class="tw"><table><thead><tr><th style="text-align:left">Pessoa</th><th style="text-align:left">Função</th><th style="text-align:left">Alocação</th><th style="text-align:left">Rubrica</th><th style="text-align:left">Planejamento</th><th>R$/mês</th><th>Período</th>${[1,2,3,4].map(q=>`<th>${q}T${String(ano).slice(2)}</th>`).join("")}<th>Total ${ano}</th><th></th></tr></thead><tbody>
-      ${eqOrd.map(e=>{ const t=tri(e); return `<tr><td style="text-align:left"><b>${esc(e.pessoa)}</b></td><td style="text-align:left">${esc(e.funcao||"")}</td><td style="text-align:left;font-size:12px">${alocTxt(e)}</td><td style="text-align:left">${esc(e.rubrica||"")}</td><td style="text-align:left;font-size:12px">${esc((CONTA[eqContaPadrao(e)]||{}).n||"sem conta")}${(()=>{ const n=eqMeses(e,ano).filter(m=>m&&m.alvo!=="estrutura").length; return n?`<div class="dim">${n} ${n===1?"mês":"meses"} em projeto${eqR.exp?" (expurgado)":""}</div>`:""; })()}</td>
+      ${eqOrd.map(e=>{ const t=tri(e); return `<tr><td style="text-align:left"><b>${esc(e.pessoa)}</b></td><td style="text-align:left">${esc(e.funcao||"")}</td><td style="text-align:left;font-size:12px">${alocTxt(e)}</td><td style="text-align:left">${esc(e.rubrica||"")}</td><td style="text-align:left;font-size:12px">${esc((CONTA[eqContaPadrao(e)]||{}).n||"sem conta")}${(()=>{ const n=eqMeses(e,ano).filter(m=>m&&m.prj).length; return n?`<div class="dim">${n} ${n===1?"mês":"meses"} em projeto${eqR.exp?" (expurgado)":""}</div>`:""; })()}</td>
         <td>${brl(pfN(e.mensal))}${e.estimado?`<span class="dim" title="custo estimado, a ajustar">*</span>`:""}</td><td>${pfVig(e.inicio,e.fim).replace("? – ?","contínuo")}</td>${t.map(v=>`<td>${v?brlK(v):"—"}</td>`).join("")}<td><b>${brlK(sum(t))}</b></td>
         <td>${ro?"":`<button class="linkbtn" data-pfee="${e.id}">editar</button> <button class="linkbtn danger" data-pfed="${e.id}">excluir</button>`}</td></tr>`; }).join("")}
       <tr class="tot"><td colspan="5" style="text-align:left">Custo do time · ${EQ.length} pessoa${EQ.length===1?"":"s"}</td><td>${brlK(sum(EQ.filter(e=>pfEqMensalAno(e,ano).some(Boolean)).map(e=>pfN(e.mensal))))}<span class="dim">/mês</span></td><td></td>${eqTri.map(v=>`<td>${brlK(v)}</td>`).join("")}<td>${brlK(sum(eqTri))}</td><td></td></tr>
     </tbody></table></div>
     <div class="actions" style="align-items:center">${expBtn("eqExp2")}<span style="font-size:13px">No <a href="#orcamento">Planejamento de ${ano}</a>: custo integral ${brlK(eqR.it)} · coberto por projetos ${brlK(eqR.ct)} · <b>lançado ${brlK(eqR.lancado)}</b></span></div>
     <p class="src">* custo estimado, a ajustar. Valores por trimestre do ano selecionado, pelo período total de cada pessoa. Todo o time entra no orçamento pela conta indicada; com o expurgo ligado, os meses em projeto saem do orçamento (são pagos pelo projeto).</p>` : `<div class="empty">Nenhuma pessoa alocada. Use “Adicionar pessoa” para montar o time por projeto.</div>`;
-  // verba de equipe (rubrica A: margem na execução + A2) × consumo do time no período do projeto
-  const verba = at.map(x=>{ const A=x.c.R.find(r=>r.k==="A")||{m:0,n:0}; const vb=pfN(A.m)+pfN(A.n); const ps=EQ.filter(e=>eqPeriodos(e).some(p=>p.alvo===x.id));
-      const cons=sum(ps.map(e=>sum(eqPeriodos(e).filter(p=>p.alvo===x.id).map(p=>pfN(e.mensal)*pfOverlap(p.inicio||e.inicio,p.fim||e.fim,x.ini,x.fim))))); return {x, vb, ps, cons, saldo:vb-cons}; }).filter(v=>v.vb||v.ps.length);
-  const verbaTab = verba.length ? `<div class="tw"><table><thead><tr><th>Projeto</th><th>Verba de equipe (A)</th><th>Pessoas</th><th>R$/mês do time</th><th>Consumo no período</th><th>Saldo</th><th style="text-align:left">Leitura</th></tr></thead><tbody>${verba.map(v=>`<tr>
-      <td><b>${esc(v.x.nome)}</b><div class="dim" style="font-size:12px">${pfVig(v.x.ini,v.x.fim)}</div></td><td>${brlK(v.vb)}</td><td>${v.ps.length}</td><td>${brl(sum(v.ps.map(e=>pfN(e.mensal))))}</td><td>${brlK(v.cons)}</td>
-      <td class="${v.saldo<0?"neg":"pos"}"><b>${brlK(v.saldo)}</b></td>
-      <td style="text-align:left;font-size:13px" class="wrap">${!v.ps.length?"Verba sem pessoas alocadas.":!v.vb?"Time sem rubrica de equipe definida na ficha.":v.saldo<0?`Excedente de ${brlK(-v.saldo)}: cobrir via aditivo ou E2.`:v.saldo>v.vb*0.2?`Folga de ${brlK(v.saldo)}: cabe mais gente no projeto.`:"Time dentro da verba."}</td></tr>`).join("")}</tbody></table></div>
-    <p class="src">Verba de equipe = rubrica A da ficha (margem na execução + A2). Consumo = R$/mês de cada pessoa × meses dentro da vigência do projeto.</p>` : "";
   return head_ + `${liveBanner()}
   <section class="grid g4">
-    ${kpi("Carteira ativa", brlK(vAt), `${at.length} projeto${at.length===1?"":"s"} em execução`)}
+    ${kpi("Carteira ativa", brlK(vAt), `${at.filter(x=>!x.serv).length} projeto(s) · ${at.filter(x=>x.serv).length} serviço(s)`)}
     ${kpi("Em negociação", brlK(vNg), `${ng.length} proposta${ng.length===1?"":"s"} no funil · ponderado ${brlK(sum(ng.map(x=>x.valor*x.prob)))}`)}
-    ${kpi("Carteira total", brlK(vAt+vNg), `${I.length} projeto${I.length===1?"":"s"}${semFicha?` · ${semFicha} sem análise de viabilidade`:""}`)}
+    ${kpi("Carteira total", brlK(vAt+vNg), `${I.length} contratos e propostas${semFicha?` · ${semFicha} sem análise de viabilidade`:""}`)}
     ${kpi("Margem identificada", brlK(mAt+mNg), `ativos ${brlK(mAt)} · negociação ${brlK(mNg)}${b2?` · ativos incorporados (B2) ${brlK(b2)}`:" · nenhum ativo incorporado (B2)"}`)}
   </section>
   <div id="pfFormBox"></div>
-  <section class="panel"><h2>Carteira consolidada <small>margem e nota por projeto · margem total = margem na execução + itens tipo 2 que ficam na empresa</small></h2>
+  <section class="panel"><h2>Carteira <small>clique num projeto para abrir</small></h2>
     <div class="actions"><span id="liveStatus" class="status" role="status"></span></div>${tabela}</section>
-  <section class="grid g2">
-    <div class="panel"><h2>Matriz execução × negócio <small>onde está cada projeto</small></h2>${matriz}</div>
-    <div class="panel"><h2>Por arquitetura de financiamento</h2>${porArq.length?`<div class="tw"><table><thead><tr><th style="text-align:left">Arquitetura</th><th>Projetos</th><th>Valor</th><th>Margem</th><th>Nota média</th></tr></thead><tbody>${porArq.map(p=>`<tr><td style="text-align:left">${p.a?`${p.a.k} · ${esc(p.a.t)}`:`<span class="dim">A definir</span>`}</td><td>${p.xs.length}</td><td>${brlK(p.v)}</td><td>${brlK(p.m)}</td><td>${p.nt!=null?nf0.format(p.nt):"—"}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">Sem projetos.</div>`}
+  <section class="panel"><h2>Por arquitetura de financiamento <small>valor da carteira: cor cheia contratado, cor clara em negociação</small></h2>
+      ${porArq.length?`<div>${porArq.sort((a,b)=>b.v-a.v).map(p=>{ const mx=Math.max(1,...porArq.map(q=>q.v)), va=sum(p.xs.filter(x=>x.tipo==="ativo").map(x=>x.valor)), vn=p.v-va;
+        return `<div class="arqrow"><div><b>${p.a?esc(p.a.t):"A definir"}</b><div class="dim" style="font-size:12px">${p.xs.length} contrato${p.xs.length===1?"":"s"} · ${pc(p.v/Math.max(1,vAt+vNg),0)} da carteira</div></div>
+          <div class="arqbar" title="Contratado ${brl(va)} · em negociação ${brl(vn)}">${va?`<i style="width:${(100*va/mx).toFixed(1)}%;background:var(--accent)"></i>`:""}${vn?`<i style="width:${(100*vn/mx).toFixed(1)}%;background:var(--accent);opacity:.35"></i>`:""}</div>
+          <div class="r"><b>${brlK(p.v)}</b><div class="dim" style="font-size:12px">margem ${brlK(p.m)}${p.nt!=null?` · nota ${nf0.format(p.nt)}`:""}</div></div></div>`; }).join("")}</div>`:`<div class="empty">Sem projetos.</div>`}
       <details style="margin-top:10px"><summary class="dim" style="cursor:pointer">Referência: as cinco arquiteturas e o perfil por rubrica</summary><div class="tw"><table><thead><tr><th style="text-align:left">Arquitetura</th><th style="text-align:left">Fonte</th><th>Bolsas</th><th>Equip.</th><th>Software</th><th>Custeio</th><th>Terceiros</th><th style="text-align:left">Itens tipo 2 mais fortes</th></tr></thead><tbody>${PF_ARQ.map(a=>`<tr><td style="text-align:left"><b>${a.k} · ${esc(a.t)}</b><div class="dim" style="font-size:11px">${esc(a.logica)} · ${esc(a.neg)}</div></td><td style="text-align:left;font-size:12px">${esc(a.fonte)}</td>${a.perfil.map(p=>`<td style="font-size:12px">${p}</td>`).join("")}<td style="text-align:left;font-size:12px">${esc(a.fortes)}</td></tr>`).join("")}</tbody></table></div>
-      <p class="src">Decisão: abaixo de 55 não aprovar · 55 a 69 ajustar · 70 a 84 aprovar · 85 ou mais prioridade máxima. Premissas: E &lt; 60 não aprova; N &lt; 50 no máximo ajustar; sem E2 completo não há prioridade máxima.</p></details></div>
-  </section>
-  <section class="panel"><h2>Receita da carteira em ${ano} <small>linear pela vigência · cheia: contratada · clara: negociação × probabilidade${orc?" · tracejado: receita orçada no Planejamento":""}</small></h2>
-    <div class="grid g4" style="margin-bottom:6px">
-      ${kpi(`Receita ${ano}`, brlK(totAno), `contratada ${brlK(sum(recAt))} + negociação ponderada ${brlK(sum(recNg))}`)}
-      ${kpi("Já contratada", totAno?pc(sum(recAt)/totAno,0):"—", `da receita prevista no ano`)}
-      ${kpi("Maior queda", queda?`−${pc(queda.p,0)}`:"—", queda?`em ${MF[queda.i].toLowerCase()}: contratos terminando sem reposição`:"sem quedas fortes no ano")}
-      ${kpi("Orçado no Planejamento", orc?brlK(sum(orc)):"—", orc?`diferença ${totAno-sum(orc)>=0?"+":""}${brlK(totAno-sum(orc))}`:`sem orçamento de ${ano}`)}
+      <p class="src">Decisão: abaixo de 55 não aprovar · 55 a 69 ajustar · 70 a 84 aprovar · 85 ou mais prioridade máxima. Premissas: E &lt; 60 não aprova; N &lt; 50 no máximo ajustar; sem E2 completo não há prioridade máxima.</p></details></section>
+  <section class="panel"><h2>Receita da carteira em ${ano}</h2>
+    <div class="grid g3" style="margin-bottom:6px">
+      ${kpi(`Receita total ${ano}`, brlK(totAno), `contratada ${brlK(sum(rPA)+sum(rSA))} + negociação ponderada ${brlK(sum(rPN)+sum(rSN))}`)}
+      ${kpi("Subtotal projetos", brlK(sum(rPA)+sum(rPN)), `contratada ${brlK(sum(rPA))} · negociação ${brlK(sum(rPN))}`)}
+      ${kpi("Subtotal serviços", brlK(sum(rSA)+sum(rSN)), `contratada ${brlK(sum(rSA))} · negociação ${brlK(sum(rSN))}`)}
     </div>${barras}
     ${semVig.length?`<p class="src">Sem vigência definida (fora do gráfico): ${semVig.map(x=>esc(x.nome)).join(", ")}. Informe início e fim em “viabilidade”.</p>`:""}</section>
+  <section class="panel"><h2>Plano plurianual de receita <small>quanto cada projeto e serviço rende por ano</small></h2>${plurianual}</section>
   <section class="panel"><h2>Metas ${anos[0]}–${anos[anos.length-1]} <small>${gap!=null?`meta de receita ${ano}: ${brlK(metaAno)}`:"defina as metas da carteira"}</small></h2>
     ${gap!=null?`<div class="grid g3" style="margin-bottom:10px">${kpi(`Gap de ${ano}`, gap>0?brlK(gap):"meta coberta", gap>0?`a captar além da carteira ativa e das propostas (valor cheio)`:`carteira ativa + negociação ≥ meta`)}${kpi("Equivale a", vAt&&gap>0?`${nf2.format(gap/vAt).replace(/0$/,"")}×`:"—", "a carteira ativa de hoje")}${kpi("Para zerar o gap", gap>0?`${brlK(gap/12)}/mês`:"—", "de contratos novos ao longo do ano")}</div>`:""}
     ${metasTab}</section>
   <section class="panel"><h2>Plano de ação para ampliar a carteira <small>${acoes.filter(a=>a.status!=="resolvida").length} em aberto</small></h2>
     <div id="pfAcaoBox"></div>${acoesTab}${ro?"":`<div class="actions"><button class="btn sm" id="pfAcaoNova">Nova ação</button></div>`}</section>
-  <section class="panel"><h2>Equipe e custo por projeto <small>alocação ao longo de ${ano}</small></h2>
-    <div id="pfEqBox"></div>${eqTab}${ro?"":`<div class="actions"><button class="btn sm" id="pfEqNova">Adicionar pessoa</button></div>`}
-    ${verbaTab?`<h3 style="margin-top:14px">Verba de equipe × consumo do time</h3>${verbaTab}`:""}</section>
-  <p class="src">A carteira usa os projetos ativos (Projetos) e as oportunidades abertas (Funil de vendas). A ficha de cada projeto separa o que atende o projeto (execução, tipo 1) do que fica para a empresa (negócio, tipo 2). A receita e os custos que entram no DRE continuam vindo de Realização.</p>`;
+  <section class="panel"><h2>Equipe e custo <small>alocação ao longo de ${ano} · também dá para alocar dentro de cada projeto ou serviço</small></h2>
+    <div id="pfEqBox"></div>${eqTab}${ro?"":`<div class="actions"><button class="btn sm" id="pfEqNova">Adicionar pessoa</button></div>`}</section>
+  <p class="src">A carteira usa os projetos ativos (Projetos) e as oportunidades abertas (Funil de vendas). A ficha de cada projeto separa o que atende o projeto (execução, tipo 1) do que fica para a empresa (negócio, tipo 2). No DRE entra o que for lançado no realizado.</p>`;
 };
 
 /* formulário de viabilidade: estrutura financeira por rubrica + critérios E/N */
 function pfForm(col, d, boxId){
   const box=document.getElementById(boxId); if(!box||!d) return;
   const f = JSON.parse(JSON.stringify(d.ficha||{})); f.rub ||= {}; f.crit ||= {};
-  const valor = col==="projetos" ? pfN(d.valor) : vdCalc(d).total;
-  const ini0 = col==="projetos" ? (d.inicio||f.inicio||"") : (f.inicio||""), fim0 = col==="projetos" ? (d.fim||f.fim||"") : (f.fim||"");
+  const contr = col!=="oportunidades", valor = col==="projetos" ? pfN(d.valor) : col==="servicos" ? srvTotal(d) : vdCalc(d).total;
+  const ini0 = contr ? (d.inicio||f.inicio||"") : (f.inicio||""), fim0 = contr ? (d.fim||f.fim||"") : (f.fim||"");
   const money = v => v!=null && v!=="" && +v ? nf2.format(+v) : "";
   const opt = (code,val) => `<select data-cr="${code}" class="inl"><option value="">—</option><option value="2" ${String(val)==="2"?"selected":""}>Atende</option><option value="1" ${String(val)==="1"?"selected":""}>Parcial</option><option value="0" ${String(val)==="0"?"selected":""}>Não atende</option></select>`;
-  box.innerHTML = `<form class="panel" id="pfForm" autocomplete="off"><h2>Viabilidade e estrutura financeira <small>${esc(d.nome||d.titulo||"")} · valor ${brl(valor)}</small></h2>
+  box.innerHTML = `<form class="panel" id="pfForm" autocomplete="off"><h2>Viabilidade e estrutura financeira <small>${esc(d.nome||d.titulo||d.servico||"")} · valor ${brl(valor)}</small></h2>
     <div class="form">
       <label>Arquitetura<select id="pfArq"><option value="">A definir</option>${PF_ARQ.map(a=>`<option value="${a.k}" ${f.arq===a.k?"selected":""}>${a.k} · ${esc(a.t)}</option>`).join("")}</select></label>
       <label>Fonte do recurso<input id="pfFonte" list="pfFontes" value="${esc(f.fonte||"")}" maxlength="60"><datalist id="pfFontes">${PF_FONTES.map(x=>`<option value="${esc(x)}">`).join("")}</datalist></label>
@@ -2822,13 +2842,13 @@ function pfForm(col, d, boxId){
         <div><span class="dim" style="font-size:12px">Nota · decisão</span><div style="margin-top:4px">${c.avaliado?pfPill(c):`<span class="dim">marque os critérios</span>`}</div></div>
         <div><span class="dim" style="font-size:12px">Margem total do projeto</span><div style="font:600 22px var(--f-mono)" class="${c.margem<0?"neg":""}">${brlK(c.margem)}</div><span class="dim" style="font-size:12px">${c.pct!=null&&c.temFin?`${pc(c.pct,0)} do valor`:""}</span></div></div>
       ${c.avaliado?`<p class="note" style="margin:8px 0 0">${esc(c.dec.d)}${c.motivos.length?" "+esc(c.motivos.join(" ")):""}</p>`:""}
-      ${c.temFin&&valor&&Math.abs(c.difValor)>1?`<p class="note neg" style="margin:6px 0 0">A soma das rubricas (${brl(c.tot)}) difere do valor ${col==="projetos"?"do contrato":"da oportunidade"} (${brl(valor)}).</p>`:""}`; };
+      ${c.temFin&&valor&&Math.abs(c.difValor)>1?`<p class="note neg" style="margin:6px 0 0">A soma das rubricas (${brl(c.tot)}) difere do valor ${contr?"do contrato":"da oportunidade"} (${brl(valor)}).</p>`:""}`; };
   box.oninput = upd; box.onchange = upd; upd();
   $("pfCanc").onclick = () => { box.innerHTML=""; };
   box.scrollIntoView({block:"start"}); $("pfArq").focus({preventScroll:true});
   $("pfForm").onsubmit = e => { e.preventDefault(); const x=ler();
     const ficha = {...x, avaliadoEm:Date.now(), avaliadoPor:LIVE.me};
-    const extra = col==="projetos" ? {inicio:x.inicio||d.inicio||null, fim:x.fim||d.fim||null} : {};
+    const extra = contr ? {inicio:x.inicio||d.inicio||null, fim:x.fim||d.fim||null} : {};
     box.innerHTML = "";
     write(()=>LIVE.db.doc(col+"/"+d.id).set({...d, ...extra, ficha, atualizadoEm:Date.now(), atualizadoPor:LIVE.me}), "Viabilidade salva.");
   };
@@ -2849,12 +2869,13 @@ function pfAcaoForm(i){
   $("pfAcaoForm").onsubmit=e=>{ e.preventDefault(); const n={...a, acao:$("paA").value.trim(), fonte:$("paF").value.trim(), resp:$("paR").value.trim(), prazo:$("paP").value||null, estrategia:$("paE").value.trim()}; if(!n.acao) return;
     const L=acoes.slice(); if(i!=null) L[i]=n; else L.push(n); box.innerHTML=""; pfSaveDoc({acoes:L}, "Ação salva."); };
 }
-function pfEqForm(e){
-  const box=document.getElementById("pfEqBox"); if(!box) return; e = e || {rubrica:PF_EQ_RUB[0]};
-  const pers = eqPeriodos(e).map(p=>({...p}));
+function pfEqForm(e, alvoD){
+  const box=document.getElementById("pfEqBox"); if(!box) return; e = e || {rubrica:PF_EQ_RUB[0], ...(alvoD?{inicio:alvoD.inicio, fim:alvoD.fim}:{})};
+  const pers = eqPeriodos(e).map(p=>({...p})); if (alvoD) pers.push({alvo:alvoD.id, inicio:alvoD.inicio||null, fim:alvoD.fim||null});
   const prjs = (LIVE.projetos||[]).filter(p=>PRJ_ATIVO(p.status) || pers.some(x=>x.alvo===p.id));
+  const srvs = (LIVE.servicos||[]).filter(s=>SRV_ATIVO(s.status) || pers.some(x=>x.alvo===s.id));
   const linhaP = (p,i) => `<div class="actions" data-per="${i}" style="gap:8px;align-items:end">
-      <label>Projeto<select class="inl" data-pa="${i}">${prjs.map(x=>`<option value="${x.id}" ${x.id===p.alvo?"selected":""}>${esc(x.nome)}</option>`).join("")}</select></label>
+      <label>Projeto ou serviço<select class="inl" data-pa="${i}">${[["Projetos",prjs.map(x=>[x.id,x.nome])],["Serviços",srvs.map(x=>[x.id,srvNome(x)])]].filter(g=>g[1].length).map(([g,xs])=>`<optgroup label="${g}">${xs.map(([k,t])=>`<option value="${k}" ${k===p.alvo?"selected":""}>${esc(t)}</option>`).join("")}</optgroup>`).join("")}</select></label>
       <label>De<input class="inl" type="date" data-pi="${i}" value="${esc(p.inicio||"")}"></label>
       <label>Até<input class="inl" type="date" data-pf="${i}" value="${esc(p.fim||"")}"></label>
       <button class="linkbtn danger" type="button" data-prm="${i}">remover</button></div>`;
@@ -2868,16 +2889,16 @@ function pfEqForm(e){
     <label>Até (vazio = contínuo)<input id="peE" type="date" value="${esc(e.fim||"")}"></label>
     <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="peS" ${e.estimado?"checked":""}> Custo estimado</label>
   </div>
-  <h3 style="margin:10px 0 4px">Períodos em projeto <small class="dim">fora desses períodos a pessoa é custo de estrutura; datas vazias = todo o período da pessoa</small></h3>
+  <h3 style="margin:10px 0 4px">Períodos em projeto ou serviço <small class="dim">fora desses períodos a pessoa é custo de estrutura; datas vazias = todo o período da pessoa</small></h3>
   <div id="pePers"></div>
-  ${prjs.length?`<div class="actions"><button class="btn sm" type="button" id="peAdd">+ período em projeto</button></div>`:`<p class="dim" style="font-size:12px">Nenhum projeto ativo para alocar.</p>`}
+  ${prjs.length||srvs.length?`<div class="actions"><button class="btn sm" type="button" id="peAdd">+ período</button></div>`:`<p class="dim" style="font-size:12px">Nenhum projeto ou serviço ativo para alocar.</p>`}
   <div class="actions"><button class="btn pri sm" type="submit">Salvar</button><button class="btn sm" type="button" id="peC">Cancelar</button></div></form>`;
   const $=id=>document.getElementById(id);
-  const ler = () => { box.querySelectorAll("[data-per]").forEach(r=>{ const i=+r.dataset.per; pers[i]={alvo:r.querySelector("[data-pa]").value, inicio:r.querySelector("[data-pi]").value||null, fim:r.querySelector("[data-pf]").value||null}; }); };
-  const draw = () => { $("pePers").innerHTML = pers.length ? pers.map(linhaP).join("") : `<p class="dim" style="font-size:12px;margin:4px 0">Sem períodos em projeto: custo de estrutura o tempo todo.</p>`;
+  const ler = () => { box.querySelectorAll("[data-per]").forEach(r=>{ const i=+r.dataset.per; const al=r.querySelector("[data-pa]").value; pers[i]={alvo:al, tipo:srvs.some(x=>x.id===al)?"servico":"projeto", inicio:r.querySelector("[data-pi]").value||null, fim:r.querySelector("[data-pf]").value||null}; }); };
+  const draw = () => { $("pePers").innerHTML = pers.length ? pers.map(linhaP).join("") : `<p class="dim" style="font-size:12px;margin:4px 0">Sem períodos: custo de estrutura o tempo todo.</p>`;
     box.querySelectorAll("[data-prm]").forEach(b=>b.onclick=()=>{ ler(); pers.splice(+b.dataset.prm,1); draw(); }); };
   draw();
-  const ad=$("peAdd"); if(ad) ad.onclick=()=>{ ler(); pers.push({alvo:prjs[0].id, inicio:null, fim:null}); draw(); };
+  const ad=$("peAdd"); if(ad) ad.onclick=()=>{ ler(); pers.push({alvo:(prjs[0]||srvs[0]).id, inicio:null, fim:null}); draw(); };
   $("peP").focus(); $("peC").onclick=()=>{ box.innerHTML=""; };
   $("pfEqForm").onsubmit=ev=>{ ev.preventDefault(); ler();
     const periodos = pers.filter(p=>p.alvo);
@@ -2889,7 +2910,12 @@ const eqToggle = () => pfSaveDoc({expurgarProjetos: !eqExpurga()}, eqExpurga() ?
 function bindPortfolio(){
   const main=document.getElementById("main"), $=id=>document.getElementById(id);
   const as=$("pfAno"); if(as) as.onchange=()=>{ ui6.pfAno=+as.value; store.set("pfAno",ui6.pfAno); rerenderKeep(); };
-  main.querySelectorAll("[data-pfv]").forEach(b=>b.onclick=()=>{ const [col,id]=b.dataset.pfv.split("|"); const L=col==="projetos"?LIVE.projetos:LIVE.oport; pfForm(col, (L||[]).find(x=>x.id===id), "pfFormBox"); });
+  main.querySelectorAll("[data-pfv]").forEach(b=>b.onclick=()=>{ const [col,id]=b.dataset.pfv.split("|"); const L=col==="projetos"?LIVE.projetos:col==="servicos"?LIVE.servicos:LIVE.oport; pfForm(col, (L||[]).find(x=>x.id===id), "pfFormBox"); });
+  const pe=$("pfPlEd"); if(pe) pe.onclick=()=>{ ui6.pfPlanoEdit=true; rerenderKeep(); };
+  const pcn=$("pfPlCanc"); if(pcn) pcn.onclick=()=>{ ui6.pfPlanoEdit=false; rerenderKeep(); };
+  const ps=$("pfPlSave"); if(ps) ps.onclick=()=>{ const novo={}; main.querySelectorAll("[data-pl]").forEach(i=>{ const [col,id,y]=i.dataset.pl.split("|"), v=parseBR(i.value); const k=col+"/"+id; (novo[k] ||= {}); if(v!=null) novo[k][y]=v; });
+    const itens=pfItens(); ps.disabled=true; ui6.pfPlanoEdit=false;
+    write(async()=>{ for (const [k,pl] of Object.entries(novo)){ const it=itens.find(x=>x.col+"/"+x.id===k); if(!it || JSON.stringify(it.d.plano||{})===JSON.stringify(pl)) continue; await LIVE.db.doc(k).update({plano:pl, atualizadoEm:Date.now(), atualizadoPor:LIVE.me}); } rerenderKeep(); }, "Plano plurianual salvo."); };
   const me=$("pfMetaEd"); if(me) me.onclick=()=>{ ui6.pfMetaEdit=true; rerenderKeep(); };
   const mc=$("pfMetaCanc"); if(mc) mc.onclick=()=>{ ui6.pfMetaEdit=false; rerenderKeep(); };
   const ms=$("pfMetaSave"); if(ms) ms.onclick=()=>{ const metas=JSON.parse(JSON.stringify((LIVE.pfDoc||{}).metas||{}));
@@ -2906,6 +2932,247 @@ function bindPortfolio(){
   main.querySelectorAll("[data-pfed]").forEach(b=>b.onclick=()=>{ const id=b.dataset.pfed; if(b.dataset.c!=="1"){ b.dataset.c="1"; b.textContent="confirmar exclusão"; setTimeout(()=>{ b.dataset.c=""; b.textContent="excluir"; },4000); return; }
     write(()=>LIVE.db.doc("equipe/"+id).delete(), "Pessoa removida."); });
 }
+
+/* ================= Detalhe de projeto e de serviço: time, macroentregas (Gantt), atualizações e realizado. Também o lançamento manual do realizado ================= */
+const DET_ST = [["afazer","A fazer"],["andamento","Em andamento"],["concluida","Concluída"]];
+const DET_FAROL = [["fav","No plano"],["ate","Atenção"],["cri","Crítico"]];
+const ui7 = { edEnt:null, lancMes:null };
+const dtBR = d => d ? d.split("-").reverse().join("/") : "—";
+/* há formulário aberto ou em digitação: não redesenhar a tela por cima */
+const emForm = () => { const a=document.activeElement; return !!(a && a.closest && a.closest("#main form")) || !!document.querySelector("#prjForm,#srvForm,#vdForm,#pfForm,#pfEqForm,#pfAcaoForm,#entForm,#lmForm"); };
+const nomeAlvo = id => { if (!id || id==="estrutura") return "Estrutura"; const p=(LIVE.projetos||[]).find(x=>x.id===id); if (p) return p.nome; const s=(LIVE.servicos||[]).find(x=>x.id===id); return s ? srvNome(s) : "—"; };
+const srvNome = s => [s.servico, s.cliente].filter(Boolean).join(" · ") || "—";
+const linhaServico = () => (CANAIS.find(c=>/recorr|servi/i.test(c.nome))||CANAIS[0]||{}).id;
+const linhaProjeto = () => (CANAIS.find(c=>/projeto/i.test(c.nome))||CANAIS[0]||{}).id;
+
+/* ---------- Gantt (usado no Portfólio e no detalhe) ---------- */
+const gtDia = d => Math.round(Date.parse(d+"T12:00:00Z")/864e5);
+function gtEixo(datas){
+  const v=datas.filter(Boolean).sort(); if (!v.length) return null;
+  const a0=v[0], b0=v[v.length-1], ya=+a0.slice(0,4), ma=+a0.slice(5,7)-1, yb=+b0.slice(0,4), mb=+b0.slice(5,7)-1;
+  const nm=(yb*12+mb)-(ya*12+ma)+1, passo = nm<=8 ? 1 : nm<=20 ? 3 : nm<=40 ? 6 : 12;
+  const a=gtDia(`${ya}-${pad2(ma+1)}-01`), fim=yb*12+mb+1, b=gtDia(`${Math.floor(fim/12)}-${pad2(fim%12+1)}-01`);
+  const X = d => Math.max(0, Math.min(100, 100*(gtDia(d)-a)/(b-a)));
+  const ticks=[]; for (let k=ya*12+ma;k<fim;k++) if (k===ya*12+ma || k%passo===0){ const y=Math.floor(k/12), m=k%12; ticks.push({x:X(`${y}-${pad2(m+1)}-01`), t: passo===12 ? String(y) : `${M[m]}${m===0||k===ya*12+ma?`/${String(y).slice(2)}`:""}`}); }
+  // o primeiro rótulo some se o seguinte estiver colado nele
+  if (ticks.length>1 && ticks[1].x-ticks[0].x<17) ticks[0].t="";
+  return {X, ticks};
+}
+const gtCab = ex => `<div class="gt gth">${ex.ticks.map(t=>`<span style="left:${t.x.toFixed(2)}%">${t.t}</span>`).join("")}</div>`;
+function gtBarra(ex, ini, fim, o={}){
+  const hoje=today(), xh=ex.X(hoje), linhas=ex.ticks.map(t=>`<i class="gtl" style="left:${t.x.toFixed(2)}%"></i>`).join("");
+  const h = xh>0&&xh<100 ? `<i class="gthj" style="left:${xh.toFixed(2)}%" title="Hoje"></i>` : "";
+  if (!ini && !fim) return `<div class="gt">${linhas}${h}<span class="gtsem">sem datas</span></div>`;
+  const a=ex.X(ini||fim), f0=new Date((fim||ini)+"T12:00:00Z"); f0.setUTCDate(f0.getUTCDate()+1); const b=ex.X(f0.toISOString().slice(0,10)), w=Math.max(1.2,b-a);
+  return `<div class="gt" title="${esc(o.titulo||"")} ${dtBR(ini)} a ${dtBR(fim)}">${linhas}<div class="gtb ${o.cls||""}" style="left:${a.toFixed(2)}%;width:${w.toFixed(2)}%">${o.av?`<b style="width:${Math.min(100,o.av).toFixed(0)}%"></b>`:""}</div>${h}</div>`;
+}
+
+/* ---------- Realizado vinculado: lançamentos do mês ligados a um projeto ou serviço ---------- */
+let _laKey=null, _la={};
+function lancAlvo(id){
+  const key=(LIVE.lancVer||0)+"|"+(LIVE.cfgVer||0);
+  if (key!==_laKey){ _laKey=key; _la={};
+    for (const l of (LIVE.lanc||[])){ if (!l.alvo) continue; const x=(_la[l.alvo] ||= {rec:0, desp:0, ls:[], mes:{}}); const rec=!!CONTA[l.conta] && grupoPapel(CONTA[l.conta].g)==="receita", v=+l.valor||0, k=ymKey(+l.ano,+l.mes);
+      const m=(x.mes[k] ||= {rec:0, desp:0}); x.ls.push(l); if (rec){ x.rec+=v; m.rec+=v; } else { x.desp+=v; m.desp+=v; } } }
+  return _la[id] || {rec:0, desp:0, ls:[], mes:{}};
+}
+const recAlvoAno = (id, ano) => sum(Object.entries(lancAlvo(id).mes).filter(([k])=>+k.slice(0,4)===ano).map(([,m])=>m.rec));
+const podeLancar = () => !readOnly() && !!LIVE.db && !(window.GNS && !GNS.adminPlataforma && !["admin_empresa","financeiro"].includes(GNS.papel));
+
+/* avanço físico: média das macroentregas ponderada pelo peso; sem entregas, vale o avanço informado */
+function avancoFisico(d){
+  const E=d.entregas||[]; if (!E.length) return +d.avanco||0;
+  const w=sum(E.map(e=>+e.peso||0)); const av=e=>e.status==="concluida"?100:Math.min(100,Math.max(0,+e.avanco||0));
+  return w ? sum(E.map(e=>av(e)*(+e.peso||0)))/w : sum(E.map(av))/E.length;
+}
+/* time alocado: pessoas com período neste projeto ou serviço */
+function timeDe(id){ return (LIVE.equipe||[]).map(e=>({e, ps:eqPeriodos(e).filter(p=>p.alvo===id)})).filter(x=>x.ps.length); }
+function custoTimeMes(id, k){ return sum(timeDe(id).map(({e})=>{ const m=eqMeses(e, Math.floor(k/12))[k%12]; return m && m.alvo===id ? m.v : 0; })); }
+const kHoje = () => { const d=new Date(); return d.getFullYear()*12+d.getMonth(); };
+/* custo do time em toda a vigência (ou 12 meses a partir de hoje, se não houver fim) */
+function custoTimeTotal(id, ini, fim){ const a=eqYm(ini)??kHoje(), b=eqYm(fim)??a+11; let t=0; for (let k=a;k<=Math.min(b,a+119);k++) t+=custoTimeMes(id,k); return t; }
+
+/* ---------- Tela de detalhe ---------- */
+function detView(col, d){
+  const srv = col==="servicos", ro = readOnly()||!LIVE.db, id=d.id;
+  const c = srv ? srvCalc(d) : prjCalc(d), la=lancAlvo(id), av=avancoFisico(d), E=(d.entregas||[]), hoje=today();
+  const kpi = (lab,val,sub) => `<div class="panel kpi"><span class="lab">${lab}</span><span class="val">${val}</span><span class="sub">${sub}</span></div>`;
+  const st = (srv?SRV_ST:PRJ_ST).find(s=>s[0]===d.status)||[,d.status];
+  const T=timeDe(id), cHoje=custoTimeMes(id,kHoje()), cTot=custoTimeTotal(id,d.inicio,d.fim);
+  const acoes = ro?"":`<button class="btn" id="dtEdit">Editar dados</button><button class="btn" id="dtViab">Viabilidade</button>${srv?"":`<button class="btn" id="dtMover">Mover para Serviços</button>`}`;
+  const topo = head(esc(srv?srvNome(d):d.nome), `${esc((srv?"":d.cliente)||"")}${!srv&&d.cliente?" · ":""}${esc(st[1])} · ${esc(linhaNome(d.linha))} · ${pfVig(d.inicio,d.fim)}${d.responsavel?` · ${esc(d.responsavel)}`:""}`,
+    `<div class="ctl"><button class="btn" id="dtVoltar">← ${srv?"Todos os serviços":"Todos os projetos"}</button>${acoes}</div>`);
+  const kp = srv
+    ? kpi("Receita mensal", brl(c.v), `${brlK(srvTotal(d))} na vigência`) + kpi("Custo mensal", brl(c.c), `time ${brl(c.cTime)} · outros ${brl(c.cOutros)}`) + kpi("Margem", pc(c.margem), c.v?`${brl(c.v-c.c)} por mês`:"informe o valor mensal") + kpi("Realizado", brlK(la.rec+(+d.faturado||0)), `receita lançada · custo ${brlK(la.desp)}`)
+    : kpi("Contrato", brlK(c.valor), `faturado ${brlK(c.fat)} · a faturar ${brlK(c.aFaturar)}`) + kpi("Custo real / previsto", `${brlK(c.cReal)} <span class="dim">/ ${brlK(c.cPrev)}</span>`, c.cPrev?`${pc(c.consumo,0)} do previsto consumido`:"sem custo previsto") + kpi("Avanço físico", `${nf0.format(av)}%`, E.length?`${E.filter(e=>e.status==="concluida").length} de ${E.length} macroentregas concluídas`:"informado no cadastro") + kpi("Margem prevista → esperada", `${c.mPrev!=null?pc(c.mPrev):"—"} → ${c.mProj!=null?pc(c.mProj):"—"}`, "esperada = custo projetado pelo avanço");
+  // time
+  const pf=pfCalc(d.ficha, srv?srvTotal(d):c.valor), A=pf.R.find(r=>r.k==="A")||{m:0,n:0,e:0}, verba=A.m+A.n;
+  const ajusteTime = T.length||verba ? `<div class="grid g3" style="margin-top:8px">${kpi("Custo do time hoje", brl(cHoje)+`<small class="dim">/mês</small>`, `${T.length} pessoa${T.length===1?"":"s"} alocada${T.length===1?"":"s"}`)}${kpi("Custo do time na vigência", brlK(cTot), pfVig(d.inicio,d.fim))}${srv?kpi("Peso do time na receita", c.v?pc(cHoje/c.v,0):"—", "custo do time ÷ receita mensal"):kpi("Verba de equipe × consumo", verba?`<span class="${verba-cTot<0?"neg":""}">${brlK(verba-cTot)}</span>`:"—", verba?`verba ${brlK(verba)} (rubrica A da ficha) − custo do time`:"sem rubrica de equipe na viabilidade")}</div>` : "";
+  const time = `<section class="panel"><h2>Time <small>quem está alocado, por quanto tempo e quanto custa</small></h2><div id="pfEqBox"></div>
+    ${T.length?`<div class="tw"><table><thead><tr><th>Pessoa</th><th style="text-align:left">Função</th><th>Período aqui</th><th>R$/mês</th><th>Custo no período</th><th></th></tr></thead><tbody>${T.map(({e,ps})=>`<tr><td><b>${esc(e.pessoa)}</b></td><td style="text-align:left">${esc(e.funcao||"")}</td><td>${ps.map(p=>pfVig(p.inicio||e.inicio,p.fim||e.fim).replace("? – ?","contínuo").replace("A definir","contínuo")).join("<br>")}</td><td>${brl(pfN(e.mensal))}${e.estimado?`<span class="dim" title="custo estimado">*</span>`:""}</td><td>${brlK(sum(ps.map(p=>pfN(e.mensal)*pfOverlap(p.inicio||e.inicio||d.inicio, p.fim||e.fim||d.fim, d.inicio||p.inicio||e.inicio, d.fim||p.fim||e.fim))))}</td><td>${ro?"":`<button class="linkbtn" data-pfee="${e.id}">editar</button> <button class="linkbtn danger" data-dtsai="${e.id}">tirar daqui</button>`}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">Ninguém alocado ainda.</div>`}
+    ${ro?"":`<div class="actions"><button class="btn sm" id="dtEqNova">Cadastrar pessoa nova</button>${(LIVE.equipe||[]).some(e=>!T.some(t=>t.e.id===e.id))?`<label class="dim" style="font-size:13px">Alocar do time <select class="inl" id="dtEqSel"><option value="">— escolha —</option>${(LIVE.equipe||[]).filter(e=>!T.some(t=>t.e.id===e.id)).sort((a,b)=>String(a.pessoa).localeCompare(String(b.pessoa))).map(e=>`<option value="${e.id}">${esc(e.pessoa)}</option>`).join("")}</select></label>`:""}</div>`}
+    ${ajusteTime}${srv&&T.length?`<p class="src">O custo do time do serviço continua no orçamento da empresa, mesmo com o expurgo ligado: quem paga é a receita do contrato, que também entra no resultado.</p>`:""}</section>`;
+  // macroentregas + gantt
+  const ex=gtEixo([d.inicio,d.fim,...E.flatMap(e=>[e.inicio,e.fim])]);
+  const eo=E.map((e,i)=>({e,i})).sort((a,b)=>String(a.e.inicio||a.e.fim||"9").localeCompare(String(b.e.inicio||b.e.fim||"9")));
+  const linhaE=({e,i})=>{ const fim=e.status==="concluida", atr=!fim&&e.fim&&e.fim<hoje, a=fim?100:(+e.avanco||0);
+    return `<tr><td><b>${esc(e.nome)}</b><div class="dim" style="font-size:12px">${e.resp?esc(e.resp)+" · ":""}${dtBR(e.inicio)} a ${dtBR(e.fim)}</div></td><td class="gtd">${ex?gtBarra(ex,e.inicio,e.fim,{av:a,cls:fim?"ok":atr?"atr":"",titulo:e.nome}):""}</td><td>${e.peso?nf0.format(e.peso):"—"}</td><td>${nf0.format(a)}%</td><td style="text-align:left">${(DET_ST.find(s=>s[0]===e.status)||DET_ST[0])[1]}${atr?` <span class="pill p-cri">atrasada</span>`:""}</td><td>${ro?"":`<button class="linkbtn" data-ene="${i}">editar</button>${fim?"":` <button class="linkbtn" data-enok="${i}">concluir</button>`} <button class="linkbtn danger" data-end="${i}">excluir</button>`}</td></tr>`; };
+  const entregas = `<section class="panel"><h2>Macroentregas e cronograma <small>barra cheia = avanço · linha vertical = hoje</small></h2><div id="dtEntBox"></div>
+    ${E.length?`<div class="tw"><table class="gtt"><thead><tr><th>Entrega</th><th class="gtd">${ex?gtCab(ex):""}</th><th>Peso</th><th>Avanço</th><th style="text-align:left">Situação</th><th></th></tr></thead><tbody>${eo.map(linhaE).join("")}</tbody></table></div>`:`<div class="empty">Nenhuma macroentrega. Cadastre as principais para acompanhar o cronograma; o avanço ${srv?"do serviço":"do projeto"} passa a ser calculado por elas.</div>`}
+    ${ro?"":`<div class="actions"><button class="btn sm" id="dtEntNova">Nova macroentrega</button></div>`}</section>`;
+  // atualizações
+  const U=(d.atualizacoes||[]).map((u,i)=>({u,i})).sort((a,b)=>String(b.u.data).localeCompare(String(a.u.data))||b.i-a.i);
+  const atual = `<section class="panel"><h2>Atualizações <small>registro do andamento</small></h2>
+    ${ro?"":`<form id="dtUpForm" class="form" autocomplete="off"><label>Data<input type="date" id="upD" value="${hoje}" required></label><label>Situação<select id="upF">${DET_FAROL.map(([k,t])=>`<option value="${k}">${t}</option>`).join("")}</select></label><label class="full">O que aconteceu, riscos e próximos passos<textarea id="upT" maxlength="1500" required></textarea></label><div class="actions full"><button class="btn sm pri" type="submit">Registrar atualização</button></div></form>`}
+    ${U.length?`<ul class="prio">${U.map(({u,i})=>`<li><b>${dtBR(u.data)}</b> <span style="align-self:flex-start" class="pill p-${u.farol||"fav"}">${(DET_FAROL.find(f=>f[0]===u.farol)||DET_FAROL[0])[1]}</span><span style="white-space:pre-line">${esc(u.texto)}</span>${ro?"":`<button class="linkbtn danger" data-upd="${i}" style="align-self:flex-start">excluir</button>`}</li>`).join("")}</ul>`:`<p class="note">Nenhuma atualização registrada.</p>`}</section>`;
+  // realizado
+  const ks=Object.keys(la.mes).sort();
+  const ls=la.ls.slice().sort((a,b)=>(+b.ano*12+ +b.mes)-(+a.ano*12+ +a.mes)||(b.criadoEm||0)-(a.criadoEm||0));
+  const real = `<section class="panel"><h2>Realizado <small>receitas e custos lançados aqui também entram no DRE e no Planejado × realizado</small></h2><div id="lmBox"></div>
+    ${ks.length?`<div class="tw"><table><thead><tr><th>Mês</th><th>Receita</th><th>Custo</th><th>Resultado</th></tr></thead><tbody>${ks.map(k=>{ const m=la.mes[k]; return `<tr><td>${M[+k.slice(5)-1]}/${k.slice(2,4)}</td><td>${brl(m.rec)}</td><td>${brl(m.desp)}</td><td class="${m.rec-m.desp<0?"neg":""}">${brl(m.rec-m.desp)}</td></tr>`; }).join("")}<tr class="tot"><td>Total lançado</td><td>${brl(la.rec)}</td><td>${brl(la.desp)}</td><td class="${la.rec-la.desp<0?"neg":""}">${brl(la.rec-la.desp)}</td></tr></tbody></table></div>
+      <details><summary class="dim" style="cursor:pointer">Ver os ${ls.length} lançamento(s)</summary>${lmTabela(ls,false)}</details>`:`<div class="empty">Nenhum lançamento vinculado.</div>`}
+    ${(+d.faturado||0)||(+d.custoReal||0)?`<p class="src">Saldo anterior informado no cadastro, somado aos lançamentos: faturado ${brl(+d.faturado||0)}${srv?"":` · custo ${brl(+d.custoReal||0)}`}. Esse saldo não entra no DRE.</p>`:""}
+    ${podeLancar()?`<div class="actions"><button class="btn sm" id="dtLrec">Lançar receita</button><button class="btn sm" id="dtLdesp">Lançar custo</button></div>`:""}</section>`;
+  return topo + `${liveBanner()}<div class="actions"><span id="liveStatus" class="status" role="status"></span></div><section class="grid g4">${kp}</section>
+    <div id="${srv?"srvFormBox":"prjFormBox"}"></div>${entregas}${time}<section class="grid g2">${real}${atual}</section>
+    ${d.obs?`<section class="panel"><h2>Observações</h2><p class="note" style="white-space:pre-line">${esc(d.obs)}</p></section>`:""}`;
+}
+function detSalvar(col, id, patch, msg){ return write(()=>LIVE.db.doc(col+"/"+id).update({...patch, atualizadoEm:Date.now(), atualizadoPor:LIVE.me}), msg); }
+/* dois cliques para confirmar */
+function confirma2(b, txt, fn){ if (b.dataset.c!=="1"){ const t=b.textContent; b.dataset.c="1"; b.textContent=txt; setTimeout(()=>{ b.dataset.c=""; b.textContent=t; },4000); return; } b.disabled=true; fn(); }
+function entForm(col, d, i){
+  const box=document.getElementById("dtEntBox"); if(!box) return; const e = i!=null ? d.entregas[i] : {status:"afazer"};
+  box.innerHTML=`<form class="panel" id="entForm" autocomplete="off" style="background:var(--sunk)"><div class="form">
+    <label class="full">Macroentrega<input id="enN" required maxlength="120" value="${esc(e.nome||"")}"></label>
+    <label>Início<input id="enI" type="date" value="${esc(e.inicio||"")}"></label><label>Fim<input id="enF" type="date" value="${esc(e.fim||"")}"></label>
+    <label>Peso no projeto (%)<input id="enP" type="number" min="0" max="100" step="1" value="${e.peso??""}"></label>
+    <label>Avanço (%)<input id="enA" type="number" min="0" max="100" step="1" value="${e.avanco??""}"></label>
+    <label>Situação<select id="enS">${DET_ST.map(([k,t])=>`<option value="${k}" ${k===e.status?"selected":""}>${t}</option>`).join("")}</select></label>
+    <label>Responsável<input id="enR" maxlength="80" value="${esc(e.resp||"")}"></label>
+  </div><p class="status err" id="enErr" role="alert"></p><div class="actions"><button class="btn sm pri" type="submit">Salvar entrega</button><button class="btn sm" type="button" id="enC">Cancelar</button></div></form>`;
+  const $=x=>document.getElementById(x); $("enN").focus(); $("enC").onclick=()=>{ box.innerHTML=""; };
+  $("entForm").onsubmit=ev=>{ ev.preventDefault(); const num=x=>$(x).value===""?null:Math.min(100,Math.max(0,+$(x).value));
+    const n={...e, id:e.id||Math.random().toString(36).slice(2,10), nome:$("enN").value.trim(), inicio:$("enI").value||null, fim:$("enF").value||null, peso:num("enP"), avanco:num("enA"), status:$("enS").value, resp:$("enR").value.trim()};
+    if (!n.nome) return; if (n.inicio&&n.fim&&n.fim<n.inicio){ $("enErr").textContent="O fim não pode ser antes do início."; return; }
+    if (n.status==="concluida") n.avanco=100; else if (n.avanco===100) n.status="concluida"; else if (n.avanco>0&&n.status==="afazer") n.status="andamento";
+    const L=(d.entregas||[]).slice(); if (i!=null) L[i]=n; else L.push(n); box.innerHTML=""; detSalvar(col,d.id,{entregas:L},"Macroentrega salva."); };
+}
+function bindDet(col, d){
+  const $=x=>document.getElementById(x), main=$("main"), srv=col==="servicos";
+  const on=(id,fn)=>{ const b=$(id); if(b) b.onclick=()=>fn(b); };
+  on("dtVoltar",()=>{ (srv?ui4:ui3).sel=null; render(); scrollTo(0,0); });
+  on("dtEdit",()=>srv?srvForm(d):prjForm(d));
+  on("dtViab",()=>pfForm(col, d, srv?"srvFormBox":"prjFormBox"));
+  on("dtMover",b=>confirma2(b,"Confirmar: virar serviço",()=>prjParaServico(d)));
+  on("dtEqNova",()=>pfEqForm(null, d));
+  const sel=$("dtEqSel"); if(sel) sel.onchange=()=>{ const e=(LIVE.equipe||[]).find(x=>x.id===sel.value); if(e) pfEqForm(e, d); };
+  main.querySelectorAll("[data-pfee]").forEach(b=>b.onclick=()=>pfEqForm((LIVE.equipe||[]).find(e=>e.id===b.dataset.pfee)));
+  main.querySelectorAll("[data-dtsai]").forEach(b=>b.onclick=()=>confirma2(b,"confirmar",()=>{ const e=(LIVE.equipe||[]).find(x=>x.id===b.dataset.dtsai); const ps=eqPeriodos(e).filter(p=>p.alvo!==d.id);
+    write(()=>LIVE.db.doc("equipe/"+e.id).update({periodos:ps, alvo:(ps[0]||{}).alvo||"estrutura", atualizadoEm:Date.now(), atualizadoPor:LIVE.me}), `${e.pessoa} saiu daqui e voltou para a estrutura.`); }));
+  on("dtEntNova",()=>entForm(col,d,null));
+  main.querySelectorAll("[data-ene]").forEach(b=>b.onclick=()=>entForm(col,d,+b.dataset.ene));
+  main.querySelectorAll("[data-enok]").forEach(b=>b.onclick=()=>{ const L=d.entregas.slice(), i=+b.dataset.enok; L[i]={...L[i], status:"concluida", avanco:100}; detSalvar(col,d.id,{entregas:L},"Entrega concluída."); });
+  main.querySelectorAll("[data-end]").forEach(b=>b.onclick=()=>confirma2(b,"confirmar",()=>detSalvar(col,d.id,{entregas:d.entregas.filter((_,k)=>k!==+b.dataset.end)},"Entrega excluída.")));
+  const uf=$("dtUpForm"); if(uf) uf.onsubmit=ev=>{ ev.preventDefault(); const t=$("upT").value.trim(); if(!t) return; const u={data:$("upD").value, farol:$("upF").value, texto:t, por:LIVE.me, em:Date.now()}; document.activeElement.blur(); $("upT").value=""; detSalvar(col,d.id,{atualizacoes:[...(d.atualizacoes||[]),u]},"Atualização registrada."); };
+  main.querySelectorAll("[data-upd]").forEach(b=>b.onclick=()=>confirma2(b,"confirmar",()=>detSalvar(col,d.id,{atualizacoes:d.atualizacoes.filter((_,k)=>k!==+b.dataset.upd)},"Atualização excluída.")));
+  on("dtLrec",()=>lmForm(null,"receita",{alvo:d.id}));
+  on("dtLdesp",()=>lmForm(null,"despesa",{alvo:d.id}));
+  bindLanc();
+}
+
+/* projeto que na verdade é serviço: cria o contrato com tudo o que já foi registrado, leva o time e os lançamentos e tira da lista de projetos */
+async function prjParaServico(p){
+  const a=eqYm(p.inicio), b=eqYm(p.fim), meses = a!=null&&b!=null&&b>=a ? b-a+1 : 12, {id, ...resto}=p;
+  const d={...resto, cliente:p.cliente||"", servico:p.nome, linha:linhaServico(), status:PRJ_ATIVO(p.status)?"ativo":p.status==="proposta"?"proposta":"encerrado", valorMensal:(+p.valor||0)/meses, custoMensal:null, horasMes:null, horasUsadas:null,
+    renovaAuto:false, mesReajuste:null, indice:"", origemProjeto:id, atualizadoEm:Date.now(), atualizadoPor:LIVE.me};
+  await write(async()=>{ const ref=await LIVE.db.collection("servicos").add(d);
+    for (const e of (LIVE.equipe||[]).filter(e=>eqPeriodos(e).some(x=>x.alvo===id))){ const ps=eqPeriodos(e).map(x=>x.alvo===id?{...x, alvo:ref.id, tipo:"servico"}:x); await LIVE.db.doc("equipe/"+e.id).update({periodos:ps, alvo:ps[0].alvo}); }
+    for (const l of (LIVE.lanc||[]).filter(l=>l.alvo===id)) await LIVE.db.doc("lancamentos/"+l.id).update({alvo:ref.id});
+    await LIVE.db.doc("projetos/"+id).delete();
+    ui3.sel=null; ui4.sel=ref.id; location.hash="#servicos"; }, "Agora é um serviço.");
+}
+
+/* ---------- Lançamento manual do realizado (Realização e detalhe) ---------- */
+const alvoOpts = sel => { const o=(id,t)=>`<option value="${id}" ${id===sel?"selected":""}>${esc(t)}</option>`; const P_=(LIVE.projetos||[]).filter(p=>p.status!=="cancelado"||p.id===sel), S_=(LIVE.servicos||[]);
+  return `<option value="">Sem vínculo (empresa)</option>${P_.length?`<optgroup label="Projetos">${P_.map(p=>o(p.id,p.nome)).join("")}</optgroup>`:""}${S_.length?`<optgroup label="Serviços">${S_.map(s=>o(s.id,srvNome(s))).join("")}</optgroup>`:""}`; };
+const ehReceita = conta => !!CONTA[conta] && grupoPapel(CONTA[conta].g)==="receita";
+function lmForm(l, tipo, pre){
+  const box=document.getElementById("lmBox"); if(!box) return; pre=pre||{}; const novo=!l; l = l || {...pre};
+  tipo = tipo || (ehReceita(l.conta)?"receita":"despesa"); const rec=tipo==="receita";
+  const {ano,mes:mm}=impYM(); const h=today(); const m0=String(l.data||"").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  const naComp = curRoute()==="realizacao" && h.slice(0,7)!==ymKey(ano,mm);
+  const data = m0 ? `${m0[3]}-${pad2(m0[2])}-${pad2(m0[1])}` : naComp ? `${ymKey(ano,mm)}-${pad2(new Date(ano,mm,0).getDate())}` : h;
+  const alvoD = id => (LIVE.projetos||[]).find(p=>p.id===id)||(LIVE.servicos||[]).find(s=>s.id===id);
+  const contaDe = id => { if (!rec) return ""; const x=alvoD(id); return ((CANAIS.find(c=>x&&c.id===x.linha)||{}).receita)||""; };
+  const conta0 = l.conta || contaDe(l.alvo);
+  const contas = GRUPOS.filter(([g])=>(grupoPapel(g)==="receita")===rec).map(([g,gn])=>{ const cs=LANC_CONTAS.filter(c=>c.g===g); return cs.length?`<optgroup label="${esc(gn)}">${cs.map(c=>`<option value="${c.id}" ${c.id===conta0?"selected":""}>${esc(c.n)}</option>`).join("")}</optgroup>`:""; }).join("");
+  box.innerHTML=`<form class="panel" id="lmForm" autocomplete="off" style="background:var(--sunk)"><h2>${novo?"Lançar":"Editar"} ${rec?"receita":"despesa"} realizada</h2><div class="form">
+    <label>Data<input id="lmD" type="date" required value="${data}"></label>
+    <label>Valor (R$)<input id="lmV" inputmode="decimal" required value="${l.valor!=null?nf2.format(l.valor):""}"></label>
+    <label>Conta<select id="lmC" required><option value="">— escolha —</option>${contas}</select></label>
+    <label>Projeto ou serviço<select id="lmA">${alvoOpts(l.alvo)}</select></label>
+    <label class="full">Descrição<input id="lmT" maxlength="200" value="${esc(l.desc||"")}" placeholder="${rec?"Ex.: parcela 2 do contrato":"Ex.: licença de software"}"></label>
+  </div><p class="status" id="lmMsg" role="status"></p><div class="actions"><button class="btn sm pri" type="submit">Salvar</button>${novo?`<button class="btn sm" type="button" id="lmMais">Salvar e lançar outro</button>`:""}<button class="btn sm" type="button" id="lmX">Cancelar</button></div></form>`;
+  const $=x=>document.getElementById(x); $("lmX").onclick=()=>{ box.innerHTML=""; rerenderKeep(); }; $("lmV").focus(); box.scrollIntoView({block:"nearest"});
+  $("lmA").onchange=()=>{ const c=contaDe($("lmA").value); if (c) $("lmC").value=c; };
+  const salvar=async mais=>{ if (!$("lmForm").reportValidity()) return; const v=parseBR($("lmV").value); const msg=$("lmMsg"); if (!v){ msg.className="status err"; msg.textContent="Informe um valor válido."; return; }
+    const [y,m,dd]=$("lmD").value.split("-"), dataT=`${dd}/${m}/${y}`;
+    // lançamento importado mantém a competência; ela só muda se a data for alterada
+    const comp = !novo && dataT===l.data ? {ano:l.ano, mes:l.mes} : {ano:+y, mes:+m};
+    const {id, ...base}=l; const d={...base, ...comp, conta:$("lmC").value, valor:r2(v), data:dataT, desc:maskDoc($("lmT").value.trim()||(rec?"Receita":"Despesa")).slice(0,300), alvo:$("lmA").value||null, atualizadoEm:Date.now(), atualizadoPor:LIVE.me};
+    box.querySelectorAll("button").forEach(b=>b.disabled=true);
+    try { if (novo) await LIVE.db.collection("lancamentos").add({...d, forma:"manual", origem:"Lançamento manual", criadoEm:Date.now(), criadoPor:LIVE.me}); else await LIVE.db.doc("lancamentos/"+id).set(d); }
+    catch(e){ box.querySelectorAll("button").forEach(b=>b.disabled=false); msg.className="status err"; msg.textContent="Não foi possível salvar ("+(e&&e.code||"erro")+")."; return; }
+    if (mais){ box.querySelectorAll("button").forEach(b=>b.disabled=false); $("lmV").value=""; $("lmT").value=""; msg.className="status"; msg.textContent=`Salvo: ${brl(v)} em ${dataT}. Pode lançar o próximo.`; $("lmV").focus(); }
+    else { box.innerHTML=""; rerenderKeep(); setStatus(`${rec?"Receita":"Despesa"} de ${brl(v)} salva em ${MF[comp.mes-1].toLowerCase()} de ${comp.ano}. DRE e Planejado × realizado já atualizados.`); } };
+  $("lmForm").onsubmit=ev=>{ ev.preventDefault(); salvar(false); };
+  if ($("lmMais")) $("lmMais").onclick=()=>salvar(true);
+}
+function lmTabela(ls, comAlvo){
+  const pode=podeLancar();
+  return `<div class="tw"><table><thead><tr><th>Data</th><th style="text-align:left">Descrição</th><th style="text-align:left">Conta</th>${comAlvo?`<th style="text-align:left">Projeto / serviço</th>`:""}<th>Receita</th><th>Despesa</th><th></th></tr></thead><tbody>${ls.map(l=>{ const rec=ehReceita(l.conta); return `<tr><td>${esc(l.data||"")}</td><td class="wrap">${esc(l.desc||"")}${l.forma==="manual"?"":` <span class="chip">importado</span>`}</td><td style="text-align:left">${esc(contaNome(l.conta)||"—")}</td>${comAlvo?`<td style="text-align:left">${l.alvo?esc(nomeAlvo(l.alvo)):`<span class="dim">—</span>`}</td>`:""}<td>${rec?brl(l.valor):""}</td><td>${rec?"":brl(l.valor)}</td><td>${pode?`<button class="linkbtn" data-lme="${l.id}">editar</button> <button class="linkbtn danger" data-lmd="${l.id}">excluir</button>`:""}</td></tr>`; }).join("")}</tbody></table></div>`;
+}
+function bindLanc(){
+  const main=document.getElementById("main");
+  main.querySelectorAll("[data-lme]").forEach(b=>b.onclick=()=>lmForm(LIVE.lanc.find(l=>l.id===b.dataset.lme)));
+  main.querySelectorAll("[data-lmd]").forEach(b=>b.onclick=()=>confirma2(b,"confirmar",()=>{ lastLocalWrite=Date.now(); write(()=>LIVE.db.doc("lancamentos/"+b.dataset.lmd).delete(),"Lançamento excluído."); }));
+}
+function lancMesView(ano, mm){
+  const ls=(LIVE.lanc||[]).filter(l=>+l.ano===ano&&+l.mes===mm).sort((a,b)=>(ehReceita(b.conta)-ehReceita(a.conta))||String(a.data).localeCompare(String(b.data)));
+  const rec=sum(ls.filter(l=>ehReceita(l.conta)).map(l=>+l.valor||0)), desp=sum(ls.filter(l=>!ehReceita(l.conta)).map(l=>+l.valor||0));
+  const H=LIVE.hist[ano]&&LIVE.hist[ano].real, temH=!!H&&B.contas.some(c=>H[c.id]&&H[c.id][mm-1]);
+  return `<section class="panel"><h2>Lançamentos de ${MF[mm-1]} ${ano} <small>receitas ${brl(rec)} · despesas ${brl(desp)} · resultado ${brl(rec-desp)}</small></h2>
+    ${podeLancar()?`<div class="actions"><button class="btn pri" id="lmRec">Lançar receita</button><button class="btn pri" id="lmDesp">Lançar despesa</button></div>`:""}<div id="lmBox"></div>
+    ${ls.length?lmTabela(ls,true):`<div class="empty">Nenhum lançamento neste mês. Lance à mão aqui ou importe os arquivos abaixo.</div>`}
+    ${temH?`<p class="src">Este mês tem histórico importado: ao lançar numa conta, a soma dos lançamentos substitui o valor histórico dela.</p>`:""}</section>`;
+}
+
+/* ================= Receita geral: compilado de projetos e serviços ================= */
+V.canais = () => {
+  const topo = head(`Receita geral ${ANO}`, "Tudo o que projetos e serviços geram de receita num só lugar: previsto pelos contratos, planejado no orçamento e realizado.", `<div class="ctl">${anoSel()}</div>`);
+  if (LIVE.projetos==null || LIVE.servicos==null) return topo + `${liveBanner()}<div class="empty">Carregando receitas…</div>`;
+  const fora = s => ["proposta","cancelado"].includes(s);
+  const I = pfItens(true).filter(x=>x.tipo==="ativo" && !fora(x.d.status)).map(x=>{ const r=pfReceitaAno(x,ANO)||zeros(), la=lancAlvo(x.id); return {...x, r, prev:sum(r), real:recAlvoAno(x.id,ANO), fat:(+x.d.faturado||0)+la.rec}; }).filter(x=>x.prev||x.real||x.fat<x.valor);
+  const {R}=realYear(ANO), {P:Pl}=planYear(ANO), rr=papelSum(R,"receita"), rp=papelSum(Pl,"receita");
+  const prevM=zeros().map((_,i)=>sum(I.map(x=>x.r[i])));
+  const soma=(xs,k)=>sum(xs.map(x=>x[k])), prj=I.filter(x=>!x.serv), srv=I.filter(x=>x.serv);
+  const semV=Math.max(0, sum(rr)-soma(I,"real"));
+  const kpi = (lab,val,sub) => `<div class="panel kpi"><span class="lab">${lab}</span><span class="val">${val}</span><span class="sub">${sub}</span></div>`;
+  const lin = x => `<tr><td><button class="linkbtn" data-abre2="${x.col}|${x.id}"><b>${esc(x.nome||"—")}</b></button><div class="dim" style="font-size:12px">${esc(x.cliente||"")}</div></td><td>${brlK(x.valor)}</td><td>${brlK(x.prev)}</td><td>${brlK(x.real)}</td><td>${x.prev?pc(x.real/x.prev,0):"—"}</td><td>${brlK(x.fat)}</td><td>${brlK(Math.max(0,x.valor-x.fat))}</td></tr>`;
+  const sub = (t,xs,cls="tot") => `<tr class="${cls}"><td>${t}</td><td>${brlK(soma(xs,"valor"))}</td><td>${brlK(soma(xs,"prev"))}</td><td>${brlK(soma(xs,"real"))}</td><td>${soma(xs,"prev")?pc(soma(xs,"real")/soma(xs,"prev"),0):"—"}</td><td>${brlK(soma(xs,"fat"))}</td><td>${brlK(sum(xs.map(x=>Math.max(0,x.valor-x.fat))))}</td></tr>`;
+  const bloco = (t,xs) => `<tr><td colspan="7" class="dim"><b>${t}</b></td></tr>${xs.map(lin).join("")||`<tr><td colspan="7" class="dim">Nenhum com receita em ${ANO}.</td></tr>`}${xs.length?sub(`Subtotal ${t.toLowerCase()}`,xs):""}`;
+  return topo + `${liveBanner()}<section class="grid g4">
+    ${kpi(`Previsto em contrato ${ANO}`, brlK(sum(prevM)), "projetos e serviços contratados, pela vigência")}
+    ${kpi("Projetos", brlK(soma(prj,"prev")), `${prj.length} contrato${prj.length===1?"":"s"} · realizado ${brlK(soma(prj,"real"))}`)}
+    ${kpi("Serviços", brlK(soma(srv,"prev")), `${srv.length} contrato${srv.length===1?"":"s"} · realizado ${brlK(soma(srv,"real"))}`)}
+    ${kpi(`Realizado ${ANO}`, brlK(sum(rr)), sum(rp)?`planejado no orçamento ${brlK(sum(rp))}`:"receita ainda sem valor no Planejamento")}
+  </section>
+  <section class="panel"><h2>Receita mês a mês <small>previsto em contrato × planejado × realizado</small></h2><div class="chart">${chart({labels:M,bars:[{n:"Previsto em contrato",c:"var(--accent)",v:prevM},{n:"Planejado",c:"var(--plan)",v:rp},{n:"Realizado",c:"var(--warn)",v:rr}]})}</div>${legend([["Previsto em contrato","var(--accent)"],["Planejado no orçamento","var(--plan)"],["Realizado","var(--warn)"]])}</section>
+  <section class="panel"><h2>Por projeto e serviço</h2><div class="tw"><table><thead><tr><th>Projeto / serviço</th><th>Contrato</th><th>Previsto ${ANO}</th><th>Realizado ${ANO}</th><th>Realizado / previsto</th><th>Faturado total</th><th>A faturar</th></tr></thead><tbody>${bloco("Projetos",prj)}${bloco("Serviços",srv)}${semV>0.5?`<tr><td>Receita realizada sem projeto ou serviço</td><td></td><td></td><td>${brlK(semV)}</td><td></td><td></td><td></td></tr>`:""}${sub("Total em contrato",I)}</tbody></table></div>
+  <p class="src">Previsto = valor do contrato distribuído pela vigência, ou o valor definido no plano plurianual do Portfólio. Realizado = lançamentos vinculados. Faturado total inclui o saldo anterior informado no cadastro.</p></section>${canaisDetalhe()}`;
+};
+function abrirDet(col,id){ (col==="servicos"?ui4:ui3).sel=id; if (curRoute()===col) render(); else location.hash="#"+col; }
+function bindAbrir(){ document.querySelectorAll("#main [data-abre2]").forEach(b=>b.onclick=()=>{ const [c,i]=b.dataset.abre2.split("|"); abrirDet(c,i); }); }
 
 /* Conversor Saipos "Itens vendidos" -> quantidade por produto (porta de saipos.py, validado em out/nov 2026) */
 const SAIPOS = (() => {
@@ -3031,6 +3298,7 @@ function render(){
   if(r==="servicos") bindServicos();
   if(r==="vendas") bindVendas();
   if(r==="portfolio") bindPortfolio();
+  if(r==="portfolio"||r==="canais") bindAbrir();
   if(r==="produtos"){ bindPreco(); main.querySelectorAll("[data-scroll]").forEach(a=>a.onclick=e=>{ e.preventDefault(); const t=document.getElementById(a.dataset.scroll); if(t) t.scrollIntoView({block:"start"}); });
     if(ui.goPesquisa){ ui.goPesquisa=false; const t=document.getElementById("pesquisa"); if(t) t.scrollIntoView({block:"start"}); const pr=document.getElementById("cfPreco"); if(pr) pr.focus({preventScroll:true}); } }
   const sp=document.getElementById("simPct"); if(sp) sp.oninput=()=>{ const p=+sp.value/100, g=p*+sp.dataset.big*+sp.dataset.dm; document.getElementById("simPctV").textContent=sp.value+"%"; document.getElementById("simGanho").textContent=brlK(g); document.getElementById("simAno").textContent=brlK(g*12); };
