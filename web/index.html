@@ -899,46 +899,56 @@ function eqMeses(e, ano){
     return {v:+e.mensal||0, alvo:p?p.alvo:"estrutura", prj:!!p && p.tipo!=="servico"}; });
 }
 /* Quanto do time de um projeto a bolsa paga (0 a 1): verba da rubrica A ÷ custo do time no projeto inteiro.
-   Contrato direto (C) não paga bolsa: o time dele fica no orçamento, porque a receita entra cheia. O que passa da verba também fica. */
+   Se a margem da rubrica A é dinheiro (contrato direto), não há bolsa: o time fica no orçamento, porque a receita entra em dinheiro. O que passa da verba também fica. */
 let _bolKey=null, _bol={};
 function eqBolsa(id){
   const key=(LIVE.eqVer||0)+"|"+(LIVE.ctVer||0);
   if (key!==_bolKey){ _bolKey=key; _bol={}; }
   if (_bol[id]) return _bol[id];
-  const p=(LIVE.projetos||[]).find(x=>x.id===id); if (!p) return {verba:0, custo:0, f:0};
-  const fi=p.ficha||{}, A=pfCalc(fi,+p.valor||0).R.find(r=>r.k==="A"), verba = fi.arq==="C" ? 0 : A.m+A.n;
+  const p=(LIVE.projetos||[]).find(x=>x.id===id) || (LIVE.servicos||[]).find(x=>x.id===id); if (!p) return {verba:0, custo:0, f:0};
+  const verba=(pfLiquida(p.ficha, +p.valor||0).benL.find(b=>b.k==="A")||{v:0}).v;
   let a=null, b=null;
   for (const e of (LIVE.equipe||[])) for (const q of eqPeriodos(e)) if (q.alvo===id){ const x=eqYm(q.inicio||e.inicio||p.inicio), y=eqYm(q.fim||e.fim||p.fim); if (x!=null) a=a==null?x:Math.min(a,x); if (y!=null) b=b==null?y:Math.max(b,y); }
   let custo=0; if (a!=null) for (let k=a; k<=Math.min(b??a+11, a+119); k++) custo+=custoTimeMes(id,k);
   return (_bol[id] = {verba, custo, f: custo>0 ? Math.min(1, verba/custo) : 0});
 }
-const eqCoberto = m => m && m.prj ? m.v*eqBolsa(m.alvo).f : 0;
-function eqPlanAno(ano, exp=eqExpurga()){
+const eqCoberto = m => m && m.alvo!=="estrutura" ? m.v*eqBolsa(m.alvo).f : 0;
+const eqSai = m => { const c=eqCoberto(m); return c && benExp((LIVE.projetos||[]).find(x=>x.id===m.alvo) || (LIVE.servicos||[]).find(x=>x.id===m.alvo)) ? c : 0; };   // expurgado junto com a receita da bolsa
+function eqPlanAno(ano){
   const out = {};
   for (const e of (LIVE.equipe||[])){ const id=eqContaPadrao(e); if (!id) continue; const ms=eqMeses(e,ano), v=(out[id] ||= zeros());
-    ms.forEach((m,i)=>{ if (m) v[i] += m.v - (exp ? eqCoberto(m) : 0); }); }
+    ms.forEach((m,i)=>{ if (m) v[i] += m.v - eqSai(m); }); }
   for (const id of Object.keys(out)) if (!out[id].some(Boolean)) delete out[id];
   return out;
 }
 function eqResumoAno(ano){
-  const integral=zeros(), coberto=zeros();
-  for (const e of (LIVE.equipe||[])) eqMeses(e,ano).forEach((m,i)=>{ if(!m) return; integral[i]+=m.v; coberto[i]+=eqCoberto(m); });
-  const exp=eqExpurga(), it=integral.reduce((s,x)=>s+x,0), ct=coberto.reduce((s,x)=>s+x,0);
-  return {integral, coberto, exp, it, ct, lancado: exp ? it-ct : it};
+  const integral=zeros(), coberto=zeros(), sai=zeros();
+  for (const e of (LIVE.equipe||[])) eqMeses(e,ano).forEach((m,i)=>{ if(!m) return; integral[i]+=m.v; coberto[i]+=eqCoberto(m); sai[i]+=eqSai(m); });
+  const t=a=>a.reduce((s,x)=>s+x,0), it=t(integral), ct=t(coberto), st=t(sai);
+  return {integral, coberto, sai, it, ct, st, lancado: it-st};
 }
-/* Contratos → Planejamento: só a receita líquida de projetos e serviços contratados (o que a empresa fatura para si).
-   Bolsas, equipamentos, software, custeio e custos de execução ficam fora. Ver pfLiquida em portfolio.js. */
+/* Contratos → Planejamento: só a receita líquida (soma das margens, pfLiquida). Dinheiro entra sempre, pela vigência.
+   Benefício entra junto com a despesa dele, ou os dois saem (benExp). Bolsa: vale o que o time alocado usa, nos mesmos meses do custo; o que sobra da verba é saldo a usar. */
+const contaDespBen = canal => { const cs=B.contas.filter(c=>grupoPapel(c.g)==="cmv"); return (cs.find(c=>/licen|infra|software/i.test(c.n)) || cs.find(c=>c.id===(canal||{}).cmv) || cs[0] || B.contas.find(c=>grupoPapel(c.g)==="fixa") || {}).id || null; };
 function ctContratos(ano){
   if (LIVE.projetos==null || LIVE.servicos==null) return [];
+  const soma=a=>a.reduce((s,v)=>s+v,0);
   return pfItens(true).filter(x=>x.tipo==="ativo" && !["proposta","cancelado"].includes(x.d.status)).map(x=>{
-    const q=pfLiquida(x.f, x.valor, x.serv), bruto=pfReceitaAno(x,ano), k=x.valor?q.v/x.valor:0, m=(bruto||zeros()).map(v=>v*k);
+    const q=pfLiquida(x.f, x.valor, x.serv), bruto=pfReceitaAno(x,ano), parte=t=>(bruto||zeros()).map(v=>x.valor?v*t/x.valor:0);
+    const outros=q.benL.filter(b=>b.k!=="A"), verba=(q.benL.find(b=>b.k==="A")||{v:0}).v, bol=eqBolsa(x.id), bolsa=zeros();
+    if (verba) for (const e of (LIVE.equipe||[])) eqMeses(e,ano).forEach((m,i)=>{ if (m && m.alvo===x.id) bolsa[i]+=eqCoberto(m); });
+    const din=parte(q.din), benO=parte(outros.reduce((s,b)=>s+b.v,0)), despO=parte(outros.reduce((s,b)=>s+b.desp,0)), exp=benExp(x.d);
+    const ben=benO.map((v,i)=>v+bolsa[i]), desp=despO.map((v,i)=>v+bolsa[i]), m=din.map((v,i)=>v+(exp?0:ben[i]));
     const canal=CANAIS.find(c=>c.id===x.d.linha) || CANAIS.find(c=>c.id===(x.serv?linhaServico():linhaProjeto()));
-    return {x, q, semVig:!bruto, m, ano:m.reduce((s,v)=>s+v,0), conta:(canal||{}).receita||null}; });
+    return {x, q, exp, semVig:!bruto, din, ben, desp, despO, m, dinAno:soma(din), benAno:soma(ben), despAno:soma(desp), ano:soma(m), saldoBolsa:Math.max(0,verba-bol.custo*bol.f), conta:(canal||{}).receita||null, contaDesp:contaDespBen(canal)}; });
 }
 function ctPlanAno(ano){
-  const out={};
-  for (const c of ctContratos(ano)) if (c.conta && c.ano){ const v=(out[c.conta] ||= zeros()); c.m.forEach((x,i)=>v[i]+=x); }
-  return out;
+  const rec={}, ben={}, desp=[], add=(o,k,m)=>{ const v=(o[k] ||= zeros()); m.forEach((x,i)=>v[i]+=x); };
+  for (const c of ctContratos(ano)) if (c.conta){
+    if (c.ano) add(rec, c.conta, c.m);
+    if (!c.exp && c.benAno) add(ben, c.conta, c.ben);
+    if (!c.exp && c.contaDesp && c.despO.some(Boolean)) desp.push({conta:c.contaDesp, rev:c.conta, m:c.despO}); }
+  return {rec, ben, desp};
 }
 const grupoPapel = g => ((CFG.estrutura.grupos.find(x=>x.id===g))||{}).papel;
 const recOperacionais = () => { const ids = CANAIS.map(c=>c.receita); return ids.length ? ids : B.contas.filter(c=>grupoPapel(c.g)==="receita" && !c.naoOperacional).map(c=>c.id); };
@@ -991,7 +1001,7 @@ function planYear(ano){
   const avg = id => W.length ? W.reduce((s,p)=>s+p.R[id][p.i],0)/W.length : 0;
   const last = id => W.length ? W[W.length-1].R[id][W[W.length-1].i] : 0;
   const prevYear = realYear(ano-1);
-  const EQP = eqPlanAno(ano), CTR = ctPlanAno(ano);
+  const EQP = eqPlanAno(ano), {rec:CTR, ben:CTB, desp:CTD} = ctPlanAno(ano), benIn={};
   const methodOf = id => contaCfg(ano,id).metodo || (EQP[id] ? "equipe" : CTR[id] ? "contratos" : orcBase ? "planilha" : defMetodo(id));
   const lastIdx = W.length ? (W[W.length-1].y-(ano-1))*12 + W[W.length-1].i : 11;
   const steps = i => (i+12) - lastIdx;
@@ -1006,14 +1016,17 @@ function planYear(ano){
     else if (met==="pct"){
       const refs=PCT_REF(id).filter(r=>CONTA[r]); const num=W.reduce((s,p)=>s+p.R[id][p.i],0), den=W.reduce((s,p)=>s+refs.reduce((t,r)=>t+p.R[r][p.i],0),0);
       const pct = cfg.pct!=null && cfg.pct!=="" ? (+cfg.pct)/100 : (den?num/den:0); meta[id]={pct};
-      v = zeros().map((_,i)=>pct*refs.reduce((t,r)=>t+(out[r]?out[r][i]:0),0));
+      v = zeros().map((_,i)=>pct*refs.reduce((t,r)=>t+(out[r]?out[r][i]:0)-(benIn[r]?benIn[r][i]:0),0));   // imposto e custo em % não incidem sobre benefício
     }
     else if (met==="equipe") v = (EQP[id]||zeros()).slice();
     else if (met==="contratos") v = (CTR[id]||zeros()).slice();
     else if (met==="fixo") v = zeros().map(()=>+cfg.fixo||0);
     else v = zeros();
+    // despesa dos benefícios incluídos (equipamento, software, custeio): só quando a receita deles também entrou
+    for (const d of CTD) if (d.conta===id && (meta[d.rev]||{}).met==="contratos") v=v.map((x,i)=>x+d.m[i]);
     const aj=(+cfg.ajuste||0)/100; if (aj) v=v.map(x=>x*(1+aj));
     const ov=cfg.ov||{}; v=v.map((x,i)=>ov[i]!=null&&ov[i]!=="" ? +ov[i] : x);
+    if (met==="contratos" && CTB[id]) benIn[id]=CTB[id].map((x,i)=>ov[i]!=null&&ov[i]!=="" ? 0 : x*(1+aj));
     out[id]=v.map(r2); meta[id]=Object.assign(meta[id]||{}, {met, man:Object.keys(ov).length, aj:cfg.ajuste||0});
   }
   return (_planCache[key] = {P:out, meta, W, orcBase:!!orcBase});
@@ -1081,7 +1094,7 @@ V.orcamento = () => {
     for (const c of cs){
       const m=meta[c.id]||{}, cc=contaCfg(ANO,c.id), ov=cc.ov||{}, der=DERIVED.has(c.id)&&false;
       const mets = hist ? [["planilha","Orçamento importado da planilha"],...METODOS] : METODOS;
-      const pctTxt = (m.met==="pct" && m.pct!=null ? ` <span class="dim" title="% da receita usado">${pc(m.pct)}</span>` : "") + (m.met==="contratos" ? ` <span class="dim" title="Receita líquida dos projetos e serviços contratados. Ajustes manuais por mês continuam valendo.">↺ contratos</span>` : "") + (m.met==="equipe" ? ` <a class="dim" href="#portfolio" title="Soma do custo mensal das pessoas fixas alocadas nesta conta (Portfólio › Equipe). Ajustes manuais por mês continuam valendo.">↺ ${(LIVE.equipe||[]).filter(e=>eqContaPadrao(e)===c.id).length} pessoa(s)</a>` : "");
+      const pctTxt = (m.met==="pct" && m.pct!=null ? ` <span class="dim" title="% da receita usado">${pc(m.pct)}</span>` : "") + (m.met==="contratos" ? ` <span class="dim" title="Receita líquida (soma das margens) dos projetos e serviços contratados. Ajustes manuais por mês continuam valendo.">↺ contratos</span>` : "") + (m.met==="equipe" ? ` <a class="dim" href="#portfolio" title="Soma do custo mensal das pessoas fixas alocadas nesta conta (Portfólio › Equipe). Ajustes manuais por mês continuam valendo.">↺ ${(LIVE.equipe||[]).filter(e=>eqContaPadrao(e)===c.id).length} pessoa(s)</a>` : "");
       const ty2=sumY(P[c.id]), pty = prev ? sumY(prev.R[c.id]) : null;
       rows+=`<tr class="sub" data-conta="${c.id}"><td title="${c.cod?"Código Conta Azul "+c.cod:""}">${esc(c.n)}${cc.nota?` <span class="dim" title="${esc(cc.nota)}">✎</span>`:""}</td>
         <td style="text-align:left">${lock?`<span class="dim">${esc((mets.find(x=>x[0]===m.met)||[])[1]||m.met)}</span>`:`<select class="inl" data-met="${c.id}">${mets.map(([k,t])=>`<option value="${k}" ${m.met===k?"selected":""}>${t}</option>`).join("")}</select>`}${pctTxt}${m.met==="fixo"&&!lock?` <input class="inl num" data-fixo="${c.id}" value="${cc.fixo??""}" placeholder="R$/mês" inputmode="decimal">`:""}${m.met==="pct"&&!lock?` <input class="inl num" data-pct="${c.id}" value="${cc.pct??""}" placeholder="% auto" inputmode="decimal" style="width:62px">`:""}</td>
@@ -1095,27 +1108,29 @@ V.orcamento = () => {
   return head(`Planejamento orçamentário ${ANO}`, hist ? `Orçamento ${ANO} importado da planilha da empresa. Você pode calibrar conta a conta; o original fica preservado.` : "Projeção por centro de custo e conta a partir do realizado. Escolha o método de cada conta, aplique ajustes em % e corrija qualquer mês clicando na célula.",
     `<div class="ctl">${anoSel()} ${st} ${canEditPlan()&&!planLocked()?`<button class="btn" id="btnRepJan" title="Copia o valor de janeiro de cada conta para fevereiro a dezembro (como valor manual)">Replicar janeiro nos demais meses</button>`:""} ${canEditPlan()?(planLocked()?`<button class="btn" id="btnReabrir">Reabrir para edição</button>`:`<button class="btn pri" id="btnAprovar">Aprovar orçamento</button>`):""}</div>`) +
   `${liveBanner()}<section class="grid g4">${kp("Receita orçada", sumY(get("RECEITA BRUTA")), pvY("RECEITA BRUTA"))}${kp("Custo dos serviços orçado", sumY(get("(-) Custo dos Serviços Prestados (CSP)")), pvY("(-) Custo dos Serviços Prestados (CSP)"))}${kp("Despesas fixas orçadas", sumY(get("(-) DESPESAS FIXAS")), pvY("(-) DESPESAS FIXAS"))}${kp("Lucro líquido orçado", sumY(res), pvY("(=) LUCRO LÍQUIDO"))}</section>
-  ${(()=>{ const R=eqResumoAno(ANO); if(!R.it) return ""; const ro2=readOnly()||!LIVE.db;
+  ${(()=>{ const R=eqResumoAno(ANO); if(!R.it) return "";
     const k=(l,v,sub)=>`<div class="panel kpi"><span class="lab">${l}</span><span class="val">${v}</span><span class="sub">${sub}</span></div>`;
     return `<section class="panel"><h2>Equipe no orçamento <small>vem de Portfólio › Equipe · ${ANO}</small></h2>
-      <div class="actions" style="align-items:center">${ro2?`<span class="pill ${R.exp?"p-fav":"p-ate"}">${R.exp?"Expurgo ligado":"Custo integral"}</span>`:`<button class="btn sm ${R.exp?"pri":""}" id="eqExp" aria-pressed="${R.exp}">${R.exp?"Expurgo ligado: sem o custo pago por bolsas":"Expurgo desligado: custo integral do time"}</button>`}<span class="dim" style="font-size:12px">Ligue para retirar do orçamento o custo do time pago pelas bolsas dos projetos; desligue para simular o custo integral.</span></div>
-      <section class="grid g3" style="margin-top:8px">${k("Custo integral do time", brlK(R.it), `${(LIVE.equipe||[]).length} pessoas no cadastro`)}${k("Pago por bolsas", brlK(R.ct), R.it?`${pc(R.ct/R.it,0)} do custo do time`:"")}${k("Lançado no orçamento", brlK(R.lancado), R.exp?"sem o custo pago por bolsas":"custo integral")}</section>
+      <div class="actions" style="align-items:center">${benBtns()}</div><p class="note">Incluir mostra o custo integral do time e a receita das bolsas que o pagam. Expurgar tira os dois do orçamento.</p>
+      <section class="grid g3" style="margin-top:8px">${k("Custo integral do time", brlK(R.it), `${(LIVE.equipe||[]).length} pessoas no cadastro`)}${k("Pago por bolsas", brlK(R.ct), R.it?`${pc(R.ct/R.it,0)} do custo do time`:"")}${k("Lançado no orçamento", brlK(R.lancado), R.st?`${brlK(R.st)} expurgados com a receita das bolsas`:"custo integral")}</section>
       <div class="tw"><table><thead><tr><th style="text-align:left">R$</th>${M.map(m=>`<th>${m}</th>`).join("")}<th>Ano</th></tr></thead><tbody>
         <tr><td style="text-align:left">Custo integral</td>${R.integral.map(v=>`<td>${brlK(v)}</td>`).join("")}<td>${brlK(R.it)}</td></tr>
-        <tr><td style="text-align:left">(-) Pago por bolsas dos projetos</td>${R.coberto.map(v=>`<td class="dim">${brlK(v)}</td>`).join("")}<td class="dim">${brlK(R.ct)}</td></tr>
-        <tr class="tot"><td style="text-align:left">No orçamento</td>${R.integral.map((v,i)=>`<td>${brlK(R.exp?v-R.coberto[i]:v)}</td>`).join("")}<td>${brlK(R.lancado)}</td></tr></tbody></table></div>
-      ${(()=>{ const ids=[...new Set((LIVE.equipe||[]).flatMap(e=>eqMeses(e,ANO).filter(m=>m&&m.prj).map(m=>m.alvo)))]; if(!ids.length) return "";
+        <tr><td style="text-align:left">(-) Expurgado com a receita das bolsas</td>${R.sai.map(v=>`<td class="dim">${brlK(v)}</td>`).join("")}<td class="dim">${brlK(R.st)}</td></tr>
+        <tr class="tot"><td style="text-align:left">No orçamento</td>${R.integral.map((v,i)=>`<td>${brlK(v-R.sai[i])}</td>`).join("")}<td>${brlK(R.lancado)}</td></tr></tbody></table></div>
+      ${(()=>{ const ids=[...new Set((LIVE.equipe||[]).flatMap(e=>eqMeses(e,ANO).filter(m=>m&&(m.prj||eqCoberto(m))).map(m=>m.alvo)))]; if(!ids.length) return "";
         return `<details style="margin-top:8px"><summary class="dim" style="cursor:pointer">Quanto cada projeto paga do time</summary><div class="tw"><table><thead><tr><th>Projeto</th><th>Verba de bolsas</th><th>Custo do time no projeto</th><th>Pago por bolsas</th><th>Fica com a empresa</th></tr></thead><tbody>${ids.map(id=>{ const q=eqBolsa(id); return `<tr><td>${esc(nomeAlvo(id))}</td><td>${q.verba?brlK(q.verba):"—"}</td><td>${brlK(q.custo)}</td><td>${brlK(q.custo*q.f)}</td><td>${brlK(q.custo*(1-q.f))}</td></tr>`; }).join("")}</tbody></table></div>
-        <p class="src">Valores do projeto inteiro. A verba vem da rubrica Bolsas da equipe, na viabilidade. Em contrato direto, o time fica no orçamento porque a receita entra cheia.</p></details>`; })()}
+        <p class="src">Valores do projeto inteiro. A verba vem da rubrica Bolsas da equipe, na viabilidade. Em contrato direto, o time fica no orçamento porque a receita entra em dinheiro.</p></details>`; })()}
       <p class="src">As contas com método “Equipe (automático)” recebem esses valores. Edite pessoas, custos e períodos em projeto em <a href="#portfolio">Portfólio › Equipe</a>.</p></section>`; })()}
-  ${(()=>{ const C=ctContratos(ANO).filter(c=>c.ano||(c.x.valor&&c.q.pend)||(c.semVig&&c.q.v)); if(!C.length) return ""; const t=f=>sum(C.map(f));
-    const fora=CANAIS.filter(c=>C.some(x=>x.conta===c.receita&&x.ano)&&(meta[c.receita]||{}).met!=="contratos");
-    return `<section class="panel"><h2>Receita dos contratos no orçamento <small>só a receita líquida da empresa · ${ANO}</small></h2>
-      <div class="tw"><table><thead><tr><th>Projeto / serviço</th><th>Valor do contrato</th><th>Fora do orçamento</th><th>Receita líquida</th><th style="text-align:left">Critério</th><th>Em ${ANO}</th></tr></thead><tbody>
-      ${C.map(c=>`<tr><td><button class="linkbtn" data-abre2="${c.x.col}|${c.x.id}"><b>${esc(c.x.nome||"—")}</b></button></td><td>${brlK(c.x.valor)}</td><td class="dim">${brlK(c.x.valor-c.q.v)}</td><td>${brlK(c.q.v)}</td><td style="text-align:left" class="${c.q.pend||c.semVig?"neg":""}">${c.semVig?"definir vigência":c.q.via}</td><td><b>${brlK(c.ano)}</b></td></tr>`).join("")}
-      <tr class="tot"><td>Total</td><td>${brlK(t(c=>c.x.valor))}</td><td>${brlK(t(c=>c.x.valor-c.q.v))}</td><td>${brlK(t(c=>c.q.v))}</td><td></td><td>${brlK(t(c=>c.ano))}</td></tr></tbody></table></div>
+  ${(()=>{ const C=ctContratos(ANO).filter(c=>c.dinAno||c.benAno||(c.x.valor&&c.q.pend)||(c.semVig&&c.q.v)); if(!C.length) return ""; const t=f=>sum(C.map(f));
+    const fora=CANAIS.filter(c=>C.some(x=>x.conta===c.receita&&x.ano)&&(meta[c.receita]||{}).met!=="contratos"), tb=C.some(c=>c.q.ben), saldo=C.filter(c=>c.saldoBolsa>0.5);
+    return `<section class="panel"><h2>Receita líquida dos contratos <small>soma das margens · é o que entra no orçamento de ${ANO}</small></h2>
+      ${tb?`<div class="actions" style="align-items:center">${benBtns()}</div>`:""}
+      <div class="tw"><table><thead><tr><th>Projeto / serviço</th><th>Receita líquida<div class="dim" style="font-size:11px;font-weight:400">contrato inteiro</div></th><th style="white-space:normal">Dinheiro ${ANO}</th><th style="white-space:normal">Benefício ${ANO}</th><th style="white-space:normal">Despesa ligada</th><th style="text-align:left;white-space:normal">Incluir ou expurgar</th><th style="white-space:normal">Entra no orçamento</th></tr></thead><tbody>
+      ${C.map(c=>`<tr><td><button class="linkbtn" data-abre2="${c.x.col}|${c.x.id}"><b>${esc(c.x.nome||"—")}</b></button>${c.semVig||c.q.pend?`<div class="neg" style="font-size:12px">${c.semVig?"definir vigência":c.q.via}</div>`:""}</td><td>${brlK(c.q.v)}</td><td>${brlK(c.dinAno)}</td><td class="${c.exp?"dim":""}">${c.benAno?brlK(c.benAno):"—"}</td><td class="${c.exp?"dim":""}">${c.despAno?brlK(c.despAno):"—"}</td><td style="text-align:left">${c.q.ben?benSel(c.x.col,c.x.d):"—"}</td><td><b>${brlK(c.ano)}</b></td></tr>`).join("")}
+      <tr class="tot"><td>Total</td><td>${brlK(t(c=>c.q.v))}</td><td>${brlK(t(c=>c.dinAno))}</td><td>${brlK(t(c=>c.benAno))}</td><td>${brlK(t(c=>c.despAno))}</td><td></td><td>${brlK(t(c=>c.ano))}</td></tr></tbody></table></div>
       ${fora.length?`<p class="note neg">Sem integração por escolha de método: ${fora.map(c=>esc(contaNome(c.receita))).join(", ")}. Selecione “Contratos: receita líquida” na tabela abaixo para integrar.</p>`:""}
-      <p class="src">Fora do orçamento: bolsas, equipamentos, software, custeio e custos de execução pagos pelo projeto. Propostas em negociação não entram. Distribuição pela vigência ou pelo plano plurianual. Para corrigir um contrato, abra-o e informe a “Receita líquida da empresa” em Viabilidade.</p></section>`; })()}
+      ${saldo.length?`<p class="note">Bolsas ainda sem uso, fora da receita até haver time alocado: ${saldo.map(c=>`${esc(c.x.nome)} ${brlK(c.saldoBolsa)}`).join(" · ")}.</p>`:""}
+      <p class="src">Valor total do contrato e margens são analisados em Projetos e no Portfólio. Benefício é margem que não vira dinheiro (bolsa, equipamento, licença): entra com a despesa dele ou os dois são expurgados. A bolsa segue os meses do time alocado; os demais, a vigência. A despesa de equipamento, software e custeio entra em ${esc(contaNome((C[0]||{}).contaDesp))}. Propostas não entram.</p></section>`; })()}
   ${hist?"":`<section class="panel"><h2>Premissas da projeção</h2><div class="ctl" style="gap:16px">
      <label>Janela histórica <select id="pJan" ${lock?"disabled":""}>${[3,6,9,12].map(n=>`<option value="${n}" ${(+cfg.janela||6)===n?"selected":""}>${n} meses</option>`).join("")}</select></label>
      ${CANAIS.length?CANAIS.map(c=>`<label>Crescimento ${esc(c.nome)} <input type="number" data-gch="${c.id}" step="0.1" value="${(cfg.cresc||{})[c.id] ?? (c.id==="ifood"?cfg.cresc_ifood:c.id==="anota"?cfg.cresc_anota:0) ?? 0}" ${lock?"disabled":""}> % ao mês</label>`).join(""):`<label>Crescimento da receita <input type="number" id="pGg" step="0.1" value="${cfg.cresc_geral??0}" ${lock?"disabled":""}> % ao mês</label>`}</div>
@@ -1127,7 +1142,6 @@ V.orcamento = () => {
 function bindOrcamento(){
   const main=document.getElementById("main");
   const as=document.getElementById("anoSel"); if(as) as.onchange=e=>{ setAno(+e.target.value); };
-  const ex=document.getElementById("eqExp"); if(ex) ex.onclick=()=>{ ex.disabled=true; eqToggle(); };
   main.querySelectorAll("[data-tg]").forEach(b=>b.onclick=()=>{ const g=b.dataset.tg; ui2.grpOpen[g]=ui2.grpOpen[g]===false; store.set("grpOpen",ui2.grpOpen); rerenderKeep(); });
   if (!canEditPlan() || planLocked()){ const rb=document.getElementById("btnReabrir"); if(rb) rb.onclick=()=>savePlanDoc({status:"rascunho"}); return; }
   const ab=document.getElementById("btnAprovar"); if(ab) ab.onclick=()=>{ if(ab.dataset.c!=="1"){ ab.dataset.c="1"; ab.textContent="Confirmar aprovação"; setTimeout(()=>{ab.dataset.c="";ab.textContent="Aprovar orçamento";},4000); return; } savePlanDoc({status:"aprovado", aprovadoEm:Date.now(), aprovadoPor:LIVE.me}); };
@@ -2690,14 +2704,45 @@ function pfCalc(f, valor){
   return {R, exec, mexec, neg, tot, margem:mexec+neg, pct: base ? (mexec+neg)/base : null, E:Math.round(E), N:Math.round(N), nota, dec:PF_DEC[di], motivos, avaliado,
     temFin: tot>0, difValor: valor && tot ? valor-tot : 0};
 }
-/* Receita líquida: a parte do contrato que a empresa fatura para si. Ganho indireto (bolsa, bem, licença, custeio) não é receita.
-   Valor informado na ficha > contrato direto (C) = valor − execução > demais = só a rubrica Terceiros (margem + negócio). */
+/* Receita líquida = soma das margens (margem na execução + negócio). É o único valor do contrato que segue para o resto da empresa.
+   Cada margem é dinheiro (a empresa fatura) ou benefício (bolsa, bem, licença: não é dinheiro e tem uma despesa ligada).
+   Padrão: Terceiros e contrato direto (C) = dinheiro; demais rubricas = benefício. ficha.nat[k] muda; ficha.recLiq corrige a parte em dinheiro.
+   Despesa do benefício: bolsas = time alocado (eqBolsa); demais = ficha.despB[k], ou o próprio valor do benefício quando vazio. */
+const pfNatPad = (f, k) => k==="E" || f.arq==="C" ? "din" : "ben";
+const pfNat = (f, k) => (f.nat||{})[k] || pfNatPad(f, k);
 function pfLiquida(f, valor, serv){
-  f=f||{}; const c=pfCalc(f,valor), lim=v=>Math.max(0,Math.min(valor||0,v));
-  if (f.recLiq!=null && f.recLiq!=="") return {v:lim(+f.recLiq), via:"valor informado"};
-  if (f.arq==="C" || (serv && !f.arq && !c.temFin)) return {v:lim((valor||0)-c.exec), via:"contrato direto"};
-  if (!c.temFin) return {v:0, via:"detalhar na viabilidade", pend:true};
-  const e=c.R.find(r=>r.k==="E"); return {v:lim(e.m+e.n), via:"rubrica Terceiros"};
+  f=f||{}; const c=pfCalc(f,valor), dir=f.arq==="C" || (serv && !f.arq && !c.temFin), mg=r=>r.m+r.n;
+  const benL = c.R.filter(r=>pfNat(f,r.k)==="ben" && mg(r)>0).map(r=>{ const d=(f.despB||{})[r.k]; return {k:r.k, t:r.t, v:mg(r), desp:r.k==="A" ? null : d!=null&&d!=="" ? +d : mg(r)}; });
+  const ben=sum(benL.map(b=>b.v)), lim=v=>Math.max(0,Math.min(valor||0,v)), q=(din,via,x={})=>({v:din+ben, din, ben, benL, via, ...x});
+  if (f.recLiq!=null && f.recLiq!=="") return q(lim(+f.recLiq), "dinheiro informado na viabilidade");
+  if (dir) return q(lim((valor||0)-c.exec-ben), "contrato direto");
+  if (!c.temFin) return q(0, "detalhar na viabilidade", {pend:true});
+  return q(lim(sum(c.R.filter(r=>pfNat(f,r.k)==="din").map(mg))), "soma das margens");
+}
+/* Benefício no orçamento: receita e despesa entram juntas (incluir) ou saem juntas (expurgar). benModo do contrato vale mais que o padrão da empresa */
+const benExp = d => d && d.benModo ? d.benModo==="exp" : eqExpurga();
+const benDocs = () => [...(LIVE.projetos||[]).map(d=>({col:"projetos",d})), ...(LIVE.servicos||[]).map(d=>({col:"servicos",d}))];
+function benEstado(){
+  const xs=pfItens(true).filter(x=>x.tipo==="ativo" && !["proposta","cancelado"].includes(x.d.status) && pfLiquida(x.f,x.valor,x.serv).ben>0).map(x=>benExp(x.d));
+  return !xs.length ? (eqExpurga()?"exp":"inc") : xs.every(Boolean) ? "exp" : xs.some(Boolean) ? "misto" : "inc";
+}
+function benBtns(){
+  const e=benEstado(), T={inc:"Incluídos",exp:"Expurgados",misto:"Definido por projeto"};
+  if (readOnly()||!LIVE.db) return `<span class="pill p-fav">Benefícios: ${T[e].toLowerCase()}</span>`;
+  return `<span style="font-size:13px">Benefícios de todos os contratos:</span> <button class="btn sm ${e==="inc"?"pri":""}" data-benall="inc" aria-pressed="${e==="inc"}">Incluir receita e despesa</button> <button class="btn sm ${e==="exp"?"pri":""}" data-benall="exp" aria-pressed="${e==="exp"}">Expurgar receita e despesa</button>${e==="misto"?` <span class="dim" style="font-size:12px">hoje: definido por projeto</span>`:""}`;
+}
+function benSel(col, d){
+  const x=benExp(d); if (readOnly()||!LIVE.db) return x?"Expurgado":"Incluído";
+  return `<select class="inl" data-benm="${col}|${d.id}" aria-label="Benefício no orçamento"><option value="inc" ${x?"":"selected"}>Incluir</option><option value="exp" ${x?"selected":""}>Expurgar</option></select>`;
+}
+function bindBen(){
+  document.querySelectorAll("#main [data-benall]").forEach(b=>b.onclick=()=>{ const m=b.dataset.benall; document.querySelectorAll("#main [data-benall]").forEach(x=>x.disabled=true);
+    write(async()=>{ const quem={atualizadoEm:Date.now(), atualizadoPor:LIVE.me};
+      await LIVE.db.doc("portfolio/estrategia").set({...(LIVE.pfDoc||{}), expurgarProjetos:m==="exp", ...quem});
+      for (const {col,d} of benDocs()) if (d.benModo) await LIVE.db.doc(col+"/"+d.id).update({benModo:null, ...quem});
+      rerenderKeep(); }, m==="exp" ? "Benefícios expurgados: receita e despesa fora do orçamento." : "Benefícios incluídos: receita e despesa no orçamento."); });
+  document.querySelectorAll("#main [data-benm]").forEach(s=>s.onchange=()=>{ const [col,id]=s.dataset.benm.split("|"), v=s.value; s.disabled=true; s.blur();
+    write(async()=>{ await LIVE.db.doc(col+"/"+id).update({benModo:v, atualizadoEm:Date.now(), atualizadoPor:LIVE.me}); rerenderKeep(); }, v==="exp" ? "Benefício expurgado neste contrato." : "Benefício incluído neste contrato."); });
 }
 const pfPill = c => c.avaliado ? `<span class="pill p-${c.dec.k==="top"?"fav":c.dec.k}" title="E ${c.E} · N ${c.N}">${c.dec.k==="top"?"★ ":""}${c.nota} · ${c.dec.t}</span>` : `<span class="pill" style="opacity:.7">sem análise</span>`;
 
@@ -2804,7 +2849,6 @@ V.portfolio = () => {
     const tudo = ps.length===1 && !(ps[0].inicio && ps[0].inicio!==e.inicio) && !(ps[0].fim && ps[0].fim!==e.fim);
     return ps.map(p=>`${esc(prjNome(p.alvo))} <span class="dim">${pfVig(p.inicio||e.inicio,p.fim||e.fim)}</span>`).join("<br>") + (tudo?"":`<br><span class="dim">Estrutura no restante</span>`); };
   const eqR = eqResumoAno(ano);
-  const expBtn = id => ro ? `<span class="pill ${eqR.exp?"p-fav":"p-ate"}">${eqR.exp?"Expurgo ligado":"Custo integral"}</span>` : `<button class="btn sm ${eqR.exp?"pri":""}" id="${id}" aria-pressed="${eqR.exp}" title="Liga/desliga a retirada, do orçamento, do custo do time pago pelas bolsas dos projetos">${eqR.exp?"Expurgo ligado: sem o custo pago por bolsas":"Expurgo desligado: custo integral do time"}</button>`;
   const eqTri = [0,1,2,3].map(q=>sum(EQ.map(e=>tri(e)[q])));
   const eqTab = EQ.length ? `<div class="tw"><table><thead><tr><th style="text-align:left">Pessoa</th><th style="text-align:left">Função</th><th style="text-align:left">Alocação</th><th style="text-align:left">Rubrica</th><th style="text-align:left">Planejamento</th><th>R$/mês</th><th>Período</th>${[1,2,3,4].map(q=>`<th>${q}T${String(ano).slice(2)}</th>`).join("")}<th>Total ${ano}</th><th></th></tr></thead><tbody>
       ${eqOrd.map(e=>{ const t=tri(e); return `<tr><td style="text-align:left"><b>${esc(e.pessoa)}</b></td><td style="text-align:left">${esc(e.funcao||"")}</td><td style="text-align:left;font-size:12px">${alocTxt(e)}</td><td style="text-align:left">${esc(e.rubrica||"")}</td><td style="text-align:left;font-size:12px">${esc((CONTA[eqContaPadrao(e)]||{}).n||"sem conta")}${(()=>{ const n=eqMeses(e,ano).filter(m=>m&&m.prj).length; return n?`<div class="dim">${n} ${n===1?"mês":"meses"} em projeto</div>`:""; })()}</td>
@@ -2812,8 +2856,9 @@ V.portfolio = () => {
         <td>${ro?"":`<button class="linkbtn" data-pfee="${e.id}">editar</button> <button class="linkbtn danger" data-pfed="${e.id}">excluir</button>`}</td></tr>`; }).join("")}
       <tr class="tot"><td colspan="5" style="text-align:left">Custo do time · ${EQ.length} pessoa${EQ.length===1?"":"s"}</td><td>${brlK(sum(EQ.filter(e=>pfEqMensalAno(e,ano).some(Boolean)).map(e=>pfN(e.mensal))))}<span class="dim">/mês</span></td><td></td>${eqTri.map(v=>`<td>${brlK(v)}</td>`).join("")}<td>${brlK(sum(eqTri))}</td><td></td></tr>
     </tbody></table></div>
-    <div class="actions" style="align-items:center">${expBtn("eqExp2")}<span style="font-size:13px">No <a href="#orcamento">Planejamento de ${ano}</a>: custo integral ${brlK(eqR.it)} · pago por bolsas ${brlK(eqR.ct)} · <b>lançado ${brlK(eqR.lancado)}</b></span></div>
-    <p class="src">* custo estimado, a ajustar. Valores por trimestre do ano selecionado, pelo período total de cada pessoa. Todo o time entra no orçamento pela conta indicada; com o expurgo ligado, sai do orçamento só a parte paga pelas bolsas de cada projeto.</p>` : `<div class="empty">Nenhuma pessoa alocada. Use “Adicionar pessoa” para montar o time por projeto.</div>`;
+    <div class="actions" style="align-items:center">${benBtns()}</div>
+    <p style="font-size:13px;margin:6px 0 0">No <a href="#orcamento">Planejamento de ${ano}</a>: custo integral ${brlK(eqR.it)} · pago por bolsas ${brlK(eqR.ct)} · expurgado ${brlK(eqR.st)} · <b>lançado ${brlK(eqR.lancado)}</b></p>
+    <p class="src">* custo estimado, a ajustar. Valores por trimestre do ano selecionado, pelo período total de cada pessoa. Todo o time entra no orçamento pela conta indicada; ao expurgar o benefício de um projeto, saem juntas a receita da bolsa e a parte do time que ela paga.</p>` : `<div class="empty">Nenhuma pessoa alocada. Use “Adicionar pessoa” para montar o time por projeto.</div>`;
   return head_ + `${liveBanner()}
   <section class="grid g4">
     ${kpi("Carteira ativa", brlK(vAt), `${at.filter(x=>!x.serv).length} projeto(s) · ${at.filter(x=>x.serv).length} serviço(s)`)}
@@ -2866,10 +2911,10 @@ function pfForm(col, d, boxId){
     </div>
     <p class="note" id="pfArqHint"></p>
     <h3>Estrutura financeira por rubrica <small class="dim">valores do contrato ou plano de trabalho, em R$</small></h3>
-    <div class="tw"><table><thead><tr><th style="text-align:left">Rubrica</th><th>Execução<div class="dim" style="font-size:11px;font-weight:400">itens tipo 1 consumidos</div></th><th>Margem na execução<div class="dim" style="font-size:11px;font-weight:400">sobra nos itens tipo 1</div></th><th>Negócio<div class="dim" style="font-size:11px;font-weight:400">itens tipo 2 que ficam</div></th><th>Total da rubrica</th></tr></thead><tbody>
-      ${PF_RUB.map(r=>{ const x=f.rub[r.k]||{}; return `<tr><td style="text-align:left">${r.k} · ${r.t}</td>${["e","m","n"].map(c=>`<td><input class="inl num" data-rb="${r.k}|${c}" value="${money(x[c])}" inputmode="decimal" style="width:120px"></td>`).join("")}<td data-rt="${r.k}"></td></tr>`; }).join("")}
-      <tr class="tot"><td style="text-align:left">Total do projeto</td><td id="pfTe"></td><td id="pfTm"></td><td id="pfTn"></td><td id="pfTt"></td></tr></tbody></table></div>
-    <div class="form"><label>Receita líquida da empresa (R$)<input id="pfLiq" inputmode="decimal" value="${f.recLiq!=null&&f.recLiq!==""?nf2.format(+f.recLiq):""}"></label></div>
+    <div class="tw"><table><thead><tr><th style="text-align:left">Rubrica</th><th>Execução<div class="dim" style="font-size:11px;font-weight:400">consumido</div></th><th>Margem na execução<div class="dim" style="font-size:11px;font-weight:400">sobra do tipo 1</div></th><th>Negócio<div class="dim" style="font-size:11px;font-weight:400">tipo 2 que fica</div></th><th style="white-space:normal">Total da rubrica</th><th style="text-align:left">A margem é<div class="dim" style="font-size:11px;font-weight:400">tipo do ganho</div></th><th>Despesa ligada<div class="dim" style="font-size:11px;font-weight:400">vazio = benefício</div></th></tr></thead><tbody>
+      ${PF_RUB.map(r=>{ const x=f.rub[r.k]||{}; return `<tr><td style="text-align:left">${r.k} · ${r.t}</td>${["e","m","n"].map(c=>`<td><input class="inl num" data-rb="${r.k}|${c}" value="${money(x[c])}" inputmode="decimal" style="width:104px"></td>`).join("")}<td data-rt="${r.k}"></td><td style="text-align:left"><select class="inl" data-nt="${r.k}">${[["","Automático"],["din","Dinheiro"],["ben","Benefício"]].map(([k,t])=>`<option value="${k}" ${((f.nat||{})[r.k]||"")===k?"selected":""}>${t}</option>`).join("")}</select></td><td>${r.k==="A"?`<span class="dim" data-dsx="A" style="font-size:12px">time alocado</span>`:`<input class="inl num" data-ds="${r.k}" data-dsx="${r.k}" value="${(f.despB||{})[r.k]!=null?nf2.format(+f.despB[r.k]):""}" inputmode="decimal" style="width:104px" aria-label="Despesa do benefício ${r.t}">`}</td></tr>`; }).join("")}
+      <tr class="tot"><td style="text-align:left">Total do projeto</td><td id="pfTe"></td><td id="pfTm"></td><td id="pfTn"></td><td id="pfTt"></td><td></td><td></td></tr></tbody></table></div>
+    <div class="form">${contr?`<label>Benefício no orçamento<select id="pfBen"><option value="">Padrão da empresa (${eqExpurga()?"expurgar":"incluir"})</option><option value="inc" ${d.benModo==="inc"?"selected":""}>Incluir receita e despesa</option><option value="exp" ${d.benModo==="exp"?"selected":""}>Expurgar receita e despesa</option></select></label>`:""}<label>Receita em dinheiro, se diferente do cálculo (R$)<input id="pfLiq" inputmode="decimal" value="${f.recLiq!=null&&f.recLiq!==""?nf2.format(+f.recLiq):""}"></label></div>
     <p class="note" id="pfLiqHint"></p>
     <h3>Nota de viabilidade <small class="dim">atende: peso cheio · parcial: metade · não atende: 0 · nota = 50% E + 50% N</small></h3>
     <div class="tw"><table><thead><tr><th style="text-align:left">Rubrica</th><th style="text-align:left">Execução (E) · atende o projeto</th><th>Peso</th><th></th><th style="text-align:left">Negócio (N) · fica para a empresa</th><th>Peso</th><th></th></tr></thead><tbody>
@@ -2880,7 +2925,9 @@ function pfForm(col, d, boxId){
     <div class="form"><label class="full">Estratégia / recomendação<input id="pfAcao" maxlength="200" value="${esc(f.acao||"")}" placeholder="Ex.: incluir E2 ou C2 além de pessoal antes de assinar"></label></div>
     <div class="actions"><button class="btn pri" type="submit">Salvar viabilidade</button><button class="btn" type="button" id="pfCanc">Cancelar</button></div></form>`;
   const $ = id => document.getElementById(id);
-  const ler = () => { const x = {arq:$("pfArq").value, fonte:$("pfFonte").value.trim(), inicio:$("pfIni").value||null, fim:$("pfFim").value||null, prazo:$("pfPrazo").checked, recLiq:parseBR($("pfLiq").value), acao:$("pfAcao").value.trim(), rub:{}, crit:{}};
+  const ler = () => { const x = {arq:$("pfArq").value, fonte:$("pfFonte").value.trim(), inicio:$("pfIni").value||null, fim:$("pfFim").value||null, prazo:$("pfPrazo").checked, recLiq:parseBR($("pfLiq").value), acao:$("pfAcao").value.trim(), rub:{}, crit:{}, nat:{}, despB:{}};
+    box.querySelectorAll("[data-nt]").forEach(s=>{ if(s.value) x.nat[s.dataset.nt]=s.value; });
+    box.querySelectorAll("[data-ds]").forEach(i=>{ const v=parseBR(i.value); if(v!=null) x.despB[i.dataset.ds]=v; });
     box.querySelectorAll("[data-rb]").forEach(i=>{ const [k,c]=i.dataset.rb.split("|"); (x.rub[k] ||= {})[c] = parseBR(i.value)||0; });
     box.querySelectorAll("[data-cr]").forEach(s=>{ if(s.value!=="") x.crit[s.dataset.cr]=+s.value; });
     return x; };
@@ -2888,8 +2935,9 @@ function pfForm(col, d, boxId){
     c.R.forEach(r=>{ const td=box.querySelector(`[data-rt="${r.k}"]`); if(td) td.textContent=brl(r.tot); });
     $("pfTe").textContent=brl(c.exec); $("pfTm").textContent=brl(c.mexec); $("pfTn").textContent=brl(c.neg); $("pfTt").textContent=brl(c.tot);
     const a=PF_ARQ.find(z=>z.k===x.arq); $("pfArqHint").textContent = a ? `${a.k} · ${a.t}: ${a.logica}. Negócio principal: ${a.neg}. Perfil por rubrica (bolsas, equipamentos, software, custeio, terceiros): ${a.perfil.join(", ")}. Itens tipo 2 mais fortes: ${a.fortes}.` : "";
-    const lq=pfLiquida({...x,recLiq:null}, valor, col==="servicos"||(col==="oportunidades"&&vdCalc(d).rec)); $("pfLiq").placeholder=nf2.format(lq.v);
-    $("pfLiqHint").textContent=`É o valor que vai para o Planejamento quando o contrato é fechado. Vazio usa o cálculo: ${brl(lq.v)} (${lq.via}). Bolsas, equipamentos, software e custeio são ganho indireto e ficam fora.`;
+    const sv=col==="servicos"||(col==="oportunidades"&&vdCalc(d).rec), l0=pfLiquida({...x,recLiq:null}, valor, sv), lq=pfLiquida(x, valor, sv); $("pfLiq").placeholder=nf2.format(l0.din);
+    box.querySelectorAll("[data-nt]").forEach(s=>{ s.options[0].textContent=`Auto: ${pfNatPad(x,s.dataset.nt)==="din"?"dinheiro":"benefício"}`; const e=box.querySelector(`[data-dsx="${s.dataset.nt}"]`); if(e) e.style.visibility=pfNat(x,s.dataset.nt)==="ben"?"":"hidden"; });
+    $("pfLiqHint").innerHTML=`<b>Receita líquida: ${brl(lq.v)}</b> = ${brl(lq.din)} em dinheiro + ${brl(lq.ben)} em benefício (${lq.via}). É só ela que segue para o Planejamento, o DRE orçado e a Receita geral quando o contrato é fechado. O benefício entra com a despesa ligada a ele, ou os dois são expurgados juntos.`;
     $("pfRes").innerHTML = `<div class="grid g4">
         <div><span class="dim" style="font-size:12px">Execução (E)</span><div style="font:600 22px var(--f-mono)">${c.E}</div></div>
         <div><span class="dim" style="font-size:12px">Negócio (N)</span><div style="font:600 22px var(--f-mono)">${c.N}</div></div>
@@ -2900,9 +2948,9 @@ function pfForm(col, d, boxId){
   box.oninput = upd; box.onchange = upd; upd();
   $("pfCanc").onclick = () => { box.innerHTML=""; };
   box.scrollIntoView({block:"start"}); $("pfArq").focus({preventScroll:true});
-  $("pfForm").onsubmit = e => { e.preventDefault(); const x=ler();
+  $("pfForm").onsubmit = e => { e.preventDefault(); const x=ler(), benSelV=($("pfBen")||{}).value;
     const ficha = {...x, avaliadoEm:Date.now(), avaliadoPor:LIVE.me};
-    const extra = contr ? {inicio:x.inicio||d.inicio||null, fim:x.fim||d.fim||null} : {};
+    const extra = contr ? {benModo:benSelV||null, inicio:x.inicio||d.inicio||null, fim:x.fim||d.fim||null} : {};
     box.innerHTML = "";
     write(()=>LIVE.db.doc(col+"/"+d.id).set({...d, ...extra, ficha, atualizadoEm:Date.now(), atualizadoPor:LIVE.me}), "Viabilidade salva.");
   };
@@ -2960,7 +3008,6 @@ function pfEqForm(e, alvoD){
       inicio:$("peI").value||null, fim:$("peE").value||null, estimado:$("peS").checked, periodos, alvo:(periodos[0]||{}).alvo||"estrutura", atualizadoEm:Date.now(), atualizadoPor:LIVE.me}; if(!d.pessoa) return; box.innerHTML="";
     if (e.id) write(()=>LIVE.db.doc("equipe/"+e.id).set({...e, ...d}), "Pessoa salva."); else write(()=>LIVE.db.collection("equipe").add({...d, criadoEm:Date.now(), criadoPor:LIVE.me}), "Pessoa adicionada."); };
 }
-const eqToggle = () => pfSaveDoc({expurgarProjetos: !eqExpurga()}, eqExpurga() ? "Expurgo desligado: orçamento com custo integral do time." : "Expurgo ligado: custo pago por bolsas fora do orçamento.");
 function bindPortfolio(){
   const main=document.getElementById("main"), $=id=>document.getElementById(id);
   const as=$("pfAno"); if(as) as.onchange=()=>{ ui6.pfAno=+as.value; store.set("pfAno",ui6.pfAno); rerenderKeep(); };
@@ -2981,7 +3028,6 @@ function bindPortfolio(){
   main.querySelectorAll("[data-pfad]").forEach(b=>b.onclick=()=>{ const i=+b.dataset.pfad; if(b.dataset.c!=="1"){ b.dataset.c="1"; b.textContent="confirmar exclusão"; setTimeout(()=>{ b.dataset.c=""; b.textContent="excluir"; },4000); return; }
     const L=((LIVE.pfDoc||{}).acoes||[]).filter((_,k)=>k!==i); pfSaveDoc({acoes:L}, "Ação excluída."); });
   const en=$("pfEqNova"); if(en) en.onclick=()=>pfEqForm(null);
-  const ex2=$("eqExp2"); if(ex2) ex2.onclick=()=>{ ex2.disabled=true; eqToggle(); };
   main.querySelectorAll("[data-pfee]").forEach(b=>b.onclick=()=>pfEqForm((LIVE.equipe||[]).find(e=>e.id===b.dataset.pfee)));
   main.querySelectorAll("[data-pfed]").forEach(b=>b.onclick=()=>{ const id=b.dataset.pfed; if(b.dataset.c!=="1"){ b.dataset.c="1"; b.textContent="confirmar exclusão"; setTimeout(()=>{ b.dataset.c=""; b.textContent="excluir"; },4000); return; }
     write(()=>LIVE.db.doc("equipe/"+id).delete(), "Pessoa removida."); });
@@ -3065,7 +3111,12 @@ function detView(col, d){
   const time = `<section class="panel"><h2>Time <small>quem está alocado, por quanto tempo e quanto custa</small></h2><div id="pfEqBox"></div>
     ${T.length?`<div class="tw"><table><thead><tr><th>Pessoa</th><th style="text-align:left">Função</th><th>Período aqui</th><th>R$/mês</th><th>Custo no período</th><th></th></tr></thead><tbody>${T.map(({e,ps})=>`<tr><td><b>${esc(e.pessoa)}</b></td><td style="text-align:left">${esc(e.funcao||"")}</td><td>${ps.map(p=>pfVig(p.inicio||e.inicio,p.fim||e.fim).replace("? – ?","contínuo").replace("A definir","contínuo")).join("<br>")}</td><td>${brl(pfN(e.mensal))}${e.estimado?`<span class="dim" title="custo estimado">*</span>`:""}</td><td>${brlK(sum(ps.map(p=>pfN(e.mensal)*pfOverlap(p.inicio||e.inicio||d.inicio, p.fim||e.fim||d.fim, d.inicio||p.inicio||e.inicio, d.fim||p.fim||e.fim))))}</td><td>${ro?"":`<button class="linkbtn" data-pfee="${e.id}">editar</button> <button class="linkbtn danger" data-dtsai="${e.id}">tirar daqui</button>`}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">Ninguém alocado ainda.</div>`}
     ${ro?"":`<div class="actions"><button class="btn sm" id="dtEqNova">Cadastrar pessoa nova</button>${(LIVE.equipe||[]).some(e=>!T.some(t=>t.e.id===e.id))?`<label class="dim" style="font-size:13px">Alocar do time <select class="inl" id="dtEqSel"><option value="">— escolha —</option>${(LIVE.equipe||[]).filter(e=>!T.some(t=>t.e.id===e.id)).sort((a,b)=>String(a.pessoa).localeCompare(String(b.pessoa))).map(e=>`<option value="${e.id}">${esc(e.pessoa)}</option>`).join("")}</select></label>`:""}</div>`}
-    ${ajusteTime}${srv&&T.length?`<p class="src">O custo do time do serviço continua no orçamento da empresa, mesmo com o expurgo ligado: quem paga é a receita do contrato, que também entra no resultado.</p>`:""}</section>`;
+    ${ajusteTime}${T.length&&!eqBolsa(id).verba?`<p class="src">O custo do time daqui fica no orçamento da empresa: quem paga é a receita em dinheiro do contrato, que também entra no resultado.</p>`:""}</section>`;
+  // receita líquida
+  const lq=pfLiquida(d.ficha, srv?srvTotal(d):c.valor, srv), bo=eqBolsa(id), dO=sum(lq.benL.filter(b=>b.k!=="A").map(b=>b.desp)), usado=bo.custo*bo.f;
+  const liquida = `<section class="panel"><h2>Receita líquida <small>soma das margens · é só ela que segue para o Planejamento</small></h2>
+    <div class="grid g3">${kpi("Receita líquida", brlK(lq.v), lq.via)}${kpi("Em dinheiro", brlK(lq.din), "o que a empresa fatura para si")}${kpi("Em benefício", lq.ben?brlK(lq.ben):"—", lq.ben?lq.benL.map(b=>`${esc(b.t)} ${brlK(b.v)}`).join(" · "):"nenhuma margem em benefício")}</div>
+    ${lq.ben?`<div class="actions" style="align-items:center"><span style="font-size:13px">Benefício no orçamento, receita e despesa juntas:</span> ${benSel(col,d)}<span class="dim" style="font-size:12px">despesa ligada ${brlK(usado+dO)}${bo.verba-usado>0.5?` · bolsas ainda sem uso ${brlK(bo.verba-usado)}`:""}${bo.custo-usado>0.5?` · time acima da verba, pago pela empresa ${brlK(bo.custo-usado)}`:""}</span></div>`:""}</section>`;
   // macroentregas + gantt
   const ex=gtEixo([d.inicio,d.fim,...E.flatMap(e=>[e.inicio,e.fim])]);
   const eo=E.map((e,i)=>({e,i})).sort((a,b)=>String(a.e.inicio||a.e.fim||"9").localeCompare(String(b.e.inicio||b.e.fim||"9")));
@@ -3088,7 +3139,7 @@ function detView(col, d){
     ${(+d.faturado||0)||(+d.custoReal||0)?`<p class="src">Saldo anterior informado no cadastro, somado aos lançamentos: faturado ${brl(+d.faturado||0)}${srv?"":` · custo ${brl(+d.custoReal||0)}`}. Esse saldo não entra no DRE.</p>`:""}
     ${podeLancar()?`<div class="actions"><button class="btn sm" id="dtLrec">Lançar receita</button><button class="btn sm" id="dtLdesp">Lançar custo</button></div>`:""}</section>`;
   return topo + `${liveBanner()}<div class="actions"><span id="liveStatus" class="status" role="status"></span></div><section class="grid g4">${kp}</section>
-    <div id="${srv?"srvFormBox":"prjFormBox"}"></div>${entregas}${time}<section class="grid g2">${real}${atual}</section>
+    <div id="${srv?"srvFormBox":"prjFormBox"}"></div>${liquida}${entregas}${time}<section class="grid g2">${real}${atual}</section>
     ${d.obs?`<section class="panel"><h2>Observações</h2><p class="note" style="white-space:pre-line">${esc(d.obs)}</p></section>`:""}`;
 }
 function detSalvar(col, id, patch, msg){ return write(()=>LIVE.db.doc(col+"/"+id).update({...patch, atualizadoEm:Date.now(), atualizadoPor:LIVE.me}), msg); }
@@ -3112,6 +3163,7 @@ function entForm(col, d, i){
     const L=(d.entregas||[]).slice(); if (i!=null) L[i]=n; else L.push(n); box.innerHTML=""; detSalvar(col,d.id,{entregas:L},"Macroentrega salva."); };
 }
 function bindDet(col, d){
+  bindBen();
   const $=x=>document.getElementById(x), main=$("main"), srv=col==="servicos";
   const on=(id,fn)=>{ const b=$(id); if(b) b.onclick=()=>fn(b); };
   on("dtVoltar",()=>{ (srv?ui4:ui3).sel=null; render(); scrollTo(0,0); });
@@ -3203,30 +3255,29 @@ function lancMesView(ano, mm){
 
 /* ================= Receita geral: compilado de projetos e serviços ================= */
 V.canais = () => {
-  const topo = head(`Receita geral ${ANO}`, "Tudo o que projetos e serviços geram de receita num só lugar: previsto pelos contratos, planejado no orçamento e realizado.", `<div class="ctl">${anoSel()}</div>`);
+  const topo = head(`Receita geral ${ANO}`, "Tudo o que projetos e serviços geram de receita num só lugar: receita líquida dos contratos, planejado no orçamento e realizado.", `<div class="ctl">${anoSel()}</div>`);
   if (LIVE.projetos==null || LIVE.servicos==null) return topo + `${liveBanner()}<div class="empty">Carregando receitas…</div>`;
-  const fora = s => ["proposta","cancelado"].includes(s);
-  const I = pfItens(true).filter(x=>x.tipo==="ativo" && !fora(x.d.status)).map(x=>{ const r=pfReceitaAno(x,ANO)||zeros(), liq=x.valor?sum(r)*pfLiquida(x.f,x.valor,x.serv).v/x.valor:0, la=lancAlvo(x.id); return {...x, r, liq, prev:sum(r), real:recAlvoAno(x.id,ANO), fat:(+x.d.faturado||0)+la.rec}; }).filter(x=>x.prev||x.real||x.fat<x.valor);
+  const I = ctContratos(ANO).map(c=>({...c.x, c, liq:c.q.v, din:c.dinAno, ben:c.exp?0:c.benAno, prev:c.ano, real:recAlvoAno(c.x.id,ANO)})).filter(x=>x.prev||x.real||x.c.benAno||x.c.semVig||x.c.q.pend);
   const {R}=realYear(ANO), {P:Pl}=planYear(ANO), rr=papelSum(R,"receita"), rp=papelSum(Pl,"receita");
-  const prevM=zeros().map((_,i)=>sum(I.map(x=>x.r[i])));
+  const prevM=zeros().map((_,i)=>sum(I.map(x=>x.c.m[i])));
   const soma=(xs,k)=>sum(xs.map(x=>x[k])), prj=I.filter(x=>!x.serv), srv=I.filter(x=>x.serv);
   const semV=Math.max(0, sum(rr)-soma(I,"real"));
   const kpi = (lab,val,sub) => `<div class="panel kpi"><span class="lab">${lab}</span><span class="val">${val}</span><span class="sub">${sub}</span></div>`;
-  const lin = x => `<tr><td><button class="linkbtn" data-abre2="${x.col}|${x.id}"><b>${esc(x.nome||"—")}</b></button><div class="dim" style="font-size:12px">${esc(x.cliente||"")}</div></td><td>${brlK(x.valor)}</td><td>${brlK(x.prev)}</td><td>${brlK(x.liq)}</td><td>${brlK(x.real)}</td><td>${x.liq?pc(x.real/x.liq,0):"—"}</td><td>${brlK(x.fat)}</td><td>${brlK(Math.max(0,x.valor-x.fat))}</td></tr>`;
-  const sub = (t,xs,cls="tot") => `<tr class="${cls}"><td>${t}</td><td>${brlK(soma(xs,"valor"))}</td><td>${brlK(soma(xs,"prev"))}</td><td>${brlK(soma(xs,"liq"))}</td><td>${brlK(soma(xs,"real"))}</td><td>${soma(xs,"liq")?pc(soma(xs,"real")/soma(xs,"liq"),0):"—"}</td><td>${brlK(soma(xs,"fat"))}</td><td>${brlK(sum(xs.map(x=>Math.max(0,x.valor-x.fat))))}</td></tr>`;
-  const bloco = (t,xs) => `<tr><td colspan="8" class="dim"><b>${t}</b></td></tr>${xs.map(lin).join("")||`<tr><td colspan="8" class="dim">Nenhum com receita em ${ANO}.</td></tr>`}${xs.length?sub(`Subtotal ${t.toLowerCase()}`,xs):""}`;
+  const lin = x => `<tr><td><button class="linkbtn" data-abre2="${x.col}|${x.id}"><b>${esc(x.nome||"—")}</b></button><div class="${x.c.semVig||x.c.q.pend?"neg":"dim"}" style="font-size:12px">${x.c.semVig?"definir vigência":x.c.q.pend?x.c.q.via:esc(x.cliente||"")}</div></td><td>${brlK(x.liq)}</td><td>${brlK(x.din)}</td><td>${x.c.exp&&x.c.benAno?`<span class="dim">expurgado</span>`:x.ben?brlK(x.ben):"—"}</td><td><b>${brlK(x.prev)}</b></td><td>${brlK(x.real)}</td><td>${x.din?pc(x.real/x.din,0):"—"}</td></tr>`;
+  const sub = (t,xs,cls="tot") => `<tr class="${cls}"><td>${t}</td>${["liq","din","ben","prev","real"].map(k=>`<td>${brlK(soma(xs,k))}</td>`).join("")}<td>${soma(xs,"din")?pc(soma(xs,"real")/soma(xs,"din"),0):"—"}</td></tr>`;
+  const bloco = (t,xs) => `<tr><td colspan="7" class="dim"><b>${t}</b></td></tr>${xs.map(lin).join("")||`<tr><td colspan="7" class="dim">Nenhum com receita em ${ANO}.</td></tr>`}${xs.length?sub(`Subtotal ${t.toLowerCase()}`,xs):""}`;
   return topo + `${liveBanner()}<section class="grid g4">
-    ${kpi(`Previsto em contrato ${ANO}`, brlK(sum(prevM)), "projetos e serviços contratados, pela vigência")}
+    ${kpi(`Receita líquida prevista ${ANO}`, brlK(sum(prevM)), soma(I,"ben")?`${brlK(soma(I,"din"))} em dinheiro · ${brlK(soma(I,"ben"))} em benefício`:"soma das margens, em dinheiro")}
     ${kpi("Projetos", brlK(soma(prj,"prev")), `${prj.length} contrato${prj.length===1?"":"s"} · realizado ${brlK(soma(prj,"real"))}`)}
     ${kpi("Serviços", brlK(soma(srv,"prev")), `${srv.length} contrato${srv.length===1?"":"s"} · realizado ${brlK(soma(srv,"real"))}`)}
     ${kpi(`Realizado ${ANO}`, brlK(sum(rr)), sum(rp)?`planejado no orçamento ${brlK(sum(rp))}`:"receita ainda sem valor no Planejamento")}
   </section>
-  <section class="panel"><h2>Receita mês a mês <small>previsto em contrato × planejado × realizado</small></h2><div class="chart">${chart({labels:M,bars:[{n:"Previsto em contrato",c:"var(--accent)",v:prevM},{n:"Planejado",c:"var(--plan)",v:rp},{n:"Realizado",c:"var(--warn)",v:rr}]})}</div>${legend([["Previsto em contrato","var(--accent)"],["Planejado no orçamento","var(--plan)"],["Realizado","var(--warn)"]])}</section>
-  <section class="panel"><h2>Por projeto e serviço</h2><div class="tw"><table class="gtt"><thead><tr><th>Projeto / serviço</th><th>Contrato</th><th>Previsto ${ANO}</th><th>Receita líquida ${ANO}</th><th>Realizado ${ANO}</th><th>Realizado / líquida</th><th>Faturado total</th><th>A faturar</th></tr></thead><tbody>${bloco("Projetos",prj)}${bloco("Serviços",srv)}${semV>0.5?`<tr><td>Receita realizada sem projeto ou serviço</td><td></td><td></td><td></td><td>${brlK(semV)}</td><td></td><td></td><td></td></tr>`:""}${sub("Total em contrato",I)}</tbody></table></div>
-  <p class="src">Previsto = valor do contrato distribuído pela vigência, ou o valor definido no plano plurianual do Portfólio. Receita líquida = o que a empresa fatura para si, sem bolsas e outros ganhos indiretos; é o valor levado ao Planejamento. Realizado = lançamentos vinculados. Faturado total inclui o saldo anterior informado no cadastro.</p></section>${canaisDetalhe()}`;
+  <section class="panel"><h2>Receita mês a mês <small>receita líquida dos contratos × planejado × realizado</small></h2><div class="chart">${chart({labels:M,bars:[{n:"Receita líquida",c:"var(--accent)",v:prevM},{n:"Planejado",c:"var(--plan)",v:rp},{n:"Realizado",c:"var(--warn)",v:rr}]})}</div>${legend([["Receita líquida dos contratos","var(--accent)"],["Planejado no orçamento","var(--plan)"],["Realizado","var(--warn)"]])}</section>
+  <section class="panel"><h2>Por projeto e serviço</h2><div class="tw"><table class="gtt"><thead><tr><th>Projeto / serviço</th><th>Receita líquida<div class="dim" style="font-size:11px;font-weight:400">contrato inteiro</div></th><th>Em dinheiro ${ANO}</th><th>Benefício ${ANO}</th><th>Total ${ANO}</th><th>Realizado ${ANO}</th><th>Realizado / dinheiro</th></tr></thead><tbody>${bloco("Projetos",prj)}${bloco("Serviços",srv)}${semV>0.5?`<tr><td>Receita realizada sem projeto ou serviço</td><td></td><td></td><td></td><td></td><td>${brlK(semV)}</td><td></td></tr>`:""}${sub("Total em contrato",I)}</tbody></table></div>
+  <p class="src">Receita líquida = soma das margens do contrato, o único valor levado ao Planejamento. O dinheiro é distribuído pela vigência, ou pelo plano plurianual do Portfólio. O benefício (bolsa, equipamento, licença) aparece quando está incluído no orçamento, junto com a despesa dele. Realizado = lançamentos vinculados. Valor total, faturado e a faturar ficam no detalhe de cada projeto.</p></section>${canaisDetalhe()}`;
 };
 function abrirDet(col,id){ (col==="servicos"?ui4:ui3).sel=id; if (curRoute()===col) render(); else location.hash="#"+col; }
-function bindAbrir(){ document.querySelectorAll("#main [data-abre2]").forEach(b=>b.onclick=()=>{ const [c,i]=b.dataset.abre2.split("|"); abrirDet(c,i); }); }
+function bindAbrir(){ bindBen(); document.querySelectorAll("#main [data-abre2]").forEach(b=>b.onclick=()=>{ const [c,i]=b.dataset.abre2.split("|"); abrirDet(c,i); }); }
 
 /* Conversor Saipos "Itens vendidos" -> quantidade por produto (porta de saipos.py, validado em out/nov 2026) */
 const SAIPOS = (() => {
