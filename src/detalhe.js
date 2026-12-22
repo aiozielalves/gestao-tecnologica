@@ -4,7 +4,7 @@ const DET_FAROL = [["fav","No plano"],["ate","Atenção"],["cri","Crítico"]];
 const ui7 = { edEnt:null, lancMes:null };
 const dtBR = d => d ? d.split("-").reverse().join("/") : "—";
 /* há formulário aberto ou em digitação: não redesenhar a tela por cima */
-const emForm = () => { const a=document.activeElement; return !!(a && a.closest && a.closest("#main form")) || !!document.querySelector("#prjForm,#srvForm,#vdForm,#pfForm,#pfEqForm,#pfAcaoForm,#entForm,#lmForm"); };
+const emForm = () => { const a=document.activeElement; return !!(a && a.closest && a.closest("#main form")) || !!document.querySelector("#prjForm,#srvForm,#vdForm,#pfForm,#pfEqForm,#pfAcaoForm,#entForm,#lmForm,#fxForm"); };
 const nomeAlvo = id => { if (!id || id==="estrutura") return "Estrutura"; const p=(LIVE.projetos||[]).find(x=>x.id===id); if (p) return p.nome; const s=(LIVE.servicos||[]).find(x=>x.id===id); return s ? srvNome(s) : "—"; };
 const srvNome = s => [s.servico, s.cliente].filter(Boolean).join(" · ") || "—";
 const linhaServico = () => (CANAIS.find(c=>/recorr|servi/i.test(c.nome))||CANAIS[0]||{}).id;
@@ -64,7 +64,7 @@ function detView(col, d){
   const kpi = (lab,val,sub) => `<div class="panel kpi"><span class="lab">${lab}</span><span class="val">${val}</span><span class="sub">${sub}</span></div>`;
   const st = (srv?SRV_ST:PRJ_ST).find(s=>s[0]===d.status)||[,d.status];
   const T=timeDe(id), cHoje=custoTimeMes(id,kHoje()), cTot=custoTimeTotal(id,d.inicio,d.fim);
-  const acoes = ro?"":`<button class="btn" id="dtEdit">Editar dados</button><button class="btn" id="dtViab">Viabilidade</button>${srv?"":`<button class="btn" id="dtMover">Mover para Serviços</button>`}`;
+  const acoes = ro?"":`<button class="btn" id="dtEdit">Editar dados</button><button class="btn" id="dtViab">Viabilidade</button><button class="btn" id="dtFx">Recebimentos</button>${srv?"":`<button class="btn" id="dtMover">Mover para Serviços</button>`}`;
   const topo = head(esc(srv?srvNome(d):d.nome), `${esc((srv?"":d.cliente)||"")}${!srv&&d.cliente?" · ":""}${esc(st[1])} · ${esc(linhaNome(d.linha))} · ${pfVig(d.inicio,d.fim)}${d.responsavel?` · ${esc(d.responsavel)}`:""}`,
     `<div class="ctl"><button class="btn" id="dtVoltar">← ${srv?"Todos os serviços":"Todos os projetos"}</button>${acoes}</div>`);
   const kp = srv
@@ -132,6 +132,7 @@ function bindDet(col, d){
   const $=x=>document.getElementById(x), main=$("main"), srv=col==="servicos";
   const on=(id,fn)=>{ const b=$(id); if(b) b.onclick=()=>fn(b); };
   on("dtVoltar",()=>{ (srv?ui4:ui3).sel=null; render(); scrollTo(0,0); });
+  on("dtFx",()=>{ ui8.sel=d.id; location.hash="#fluxo"; });
   on("dtEdit",()=>srv?srvForm(d):prjForm(d));
   on("dtViab",()=>pfForm(col, d, srv?"srvFormBox":"prjFormBox"));
   on("dtMover",b=>confirma2(b,"Confirmar: virar serviço",()=>prjParaServico(d)));

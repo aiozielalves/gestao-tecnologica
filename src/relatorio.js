@@ -61,7 +61,8 @@ function painelRelatorio(){
   </section>
   ${acompBody()}
   <section class="panel" id="planoAcao"><div id="acaoFormBox"></div><div id="acoesList"><div class="empty">Carregando plano de ação…</div></div>
-    <div class="actions">${readOnly()?"":`<button class="btn pri" id="novaAcao">Nova ação</button>`}<span id="liveStatus" class="status" role="status"></span></div></section>`;
+    <div class="actions">${readOnly()?"":`<button class="btn pri" id="novaAcao">Nova ação</button>`}<span id="liveStatus" class="status" role="status"></span></div></section>
+  ${permitido("fluxo")?caixaPainel():""}`;
 }
 /* Gráfico do resultado: uma barra por mês (verde lucro, vermelho prejuízo), traço do planejado, mês em análise destacado; clique troca o mês. */
 function resChart(X){
@@ -111,10 +112,10 @@ function comoMeta(fn){
   realYear = a => a===ANO ? {...base, R:Pl, closed:tem} : orig(a);
   D.real=dreFrom(Pl); D.canais=canalFrom(Pl); closed=tem.slice(); lastClosed=closed.lastIndexOf(true); RB=line(D.real,"RECEITA BRUTA").v;
   try {
-    ui.meta=true;
+    ui.meta=true; ui.realOrig=orig;
     // o quadro Planejado × realizado fica fora da troca: sem mês realizado, a coluna Realizado aparece vazia
     const html=fn().split("<!--pxr-->").map((t,k)=>k%2?t:t.replace(/Realizado/g,"Meta").replace(/realizado/g,"meta")).join("")
       .replace(/<h1>Painel de gestão — ([^<]*)<\/h1>/, "<h1>Painel de gestão — meta de $1</h1>");
     return html.replace("</header>", `</header><p class="metabar">${ANO} ainda não tem mês realizado: o painel mostra o planejamento ${planCfg(ANO).status==="aprovado"?"aprovado":"(rascunho)"} como meta. Quando o primeiro mês for enviado em Realização, passa a comparar o realizado com a meta.</p>`);
-  } finally { ui.meta=false; realYear=orig; D.real=sv.real; D.canais=sv.canais; closed=sv.closed; lastClosed=sv.lastClosed; RB=sv.RB; }
+  } finally { ui.meta=false; ui.realOrig=null; realYear=orig; D.real=sv.real; D.canais=sv.canais; closed=sv.closed; lastClosed=sv.lastClosed; RB=sv.RB; }
 }

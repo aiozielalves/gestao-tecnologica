@@ -7,7 +7,7 @@
     <div class="navgrp nav"><h6>Financeiro</h6>
       <a href="#dre">DRE</a>
       <a href="#balanco">Balanço</a>
-      <a href="#caixa" class="snapnav">Fluxo de caixa</a>
+      <a href="#caixa" class="snapnav">Caixa da planilha</a>
     </div>
     <div class="navgrp nav"><h6>Comercial e entregas</h6>
       <a href="#portfolio">Portfólio de projetos</a>
@@ -18,6 +18,7 @@
     </div>
     <div class="navgrp nav"><h6>Orçamento</h6>
       <a href="#orcamento">Planejamento</a>
+      <a href="#fluxo">Fluxo de caixa</a>
       <a href="#realizacao">Realização</a>
     </div>
     <div class="navgrp nav"><h6>Governança</h6>
@@ -71,7 +72,7 @@ function farol(label, real, plan, revFlag){
 const pill = f => `<span class="pill p-${f.k}">${f.t}</span>`;
 
 /* ---------- Gráfico de colunas + linha (SVG) ---------- */
-function nice(max,min=0){ const span=max-min||1; const step=Math.pow(10,Math.floor(Math.log10(span/4))); const m=[1,2,2.5,5,10].find(x=>span/(x*step)<=5)*step; return {lo:Math.floor(min/m)*m, hi:Math.ceil(max/m)*m, step:m}; }
+function nice(max,min=0){ if(max===min) max=min+1; const span=max-min||1; const step=Math.pow(10,Math.floor(Math.log10(span/4))); const m=[1,2,2.5,5,10].find(x=>span/(x*step)<=5)*step; return {lo:Math.floor(min/m)*m, hi:Math.ceil(max/m)*m, step:m}; }
 function chart({labels, bars=[], lines=[], h=230, fmt=brlK, active=-1}){
   const W=720, L=64, R=12, T=12, B=26, ih=h-T-B, iw=W-L-R;
   const all=[...bars.flatMap(s=>s.v),...lines.flatMap(s=>s.v)].filter(v=>v!=null);
@@ -341,11 +342,11 @@ function updateCounts(){
   if(user){ try{ LIVE.me=await user.id(); }catch(e){} try{ LIVE.canWrite=await user.can("data.write"); }catch(e){} }
   db.collection("pendencias").onSnapshot(s=>{ clearTimeout(timer); LIVE.err=null; LIVE.pend=s.docs.map(d=>({id:d.id,...d.data()})); onLive(); }, e=>{ clearTimeout(timer); LIVE.err=e.code; onLive(); });
   const reR = (...rs) => { if (rs.includes(curRoute()) && !emForm() && !(curRoute()==="portfolio" && ui6.pfPlanoEdit)) rerenderKeep(); };
-  db.collection("projetos").onSnapshot(s=>{ LIVE.projetos=s.docs.map(d=>({id:d.id,...d.data()})); LIVE.ctVer++; onModel(); reR("projetos","vendas","portfolio","canais","servicos"); }, ()=>{ LIVE.projetos=[]; reR("projetos","portfolio","canais"); });
+  db.collection("projetos").onSnapshot(s=>{ LIVE.projetos=s.docs.map(d=>({id:d.id,...d.data()})); LIVE.ctVer++; onModel(); reR("projetos","vendas","portfolio","canais","servicos","fluxo"); }, ()=>{ LIVE.projetos=[]; reR("projetos","portfolio","canais"); });
   db.collection("oportunidades").onSnapshot(s=>{ LIVE.oport=s.docs.map(d=>({id:d.id,...d.data()})); reR("vendas","portfolio"); }, ()=>{ LIVE.oport=[]; reR("vendas","portfolio"); });
   db.collection("equipe").onSnapshot(s=>{ LIVE.equipe=s.docs.map(d=>({id:d.id,...d.data()})); LIVE.eqVer++; onModel(); reR("portfolio","projetos","servicos"); }, ()=>{ LIVE.equipe=[]; });
   db.collection("portfolio").onSnapshot(s=>{ const d=s.docs.find(x=>x.id==="estrategia"); LIVE.pfDoc=d?d.data():{}; LIVE.eqVer++; onModel(); if(!ui6.pfMetaEdit) reR("portfolio"); }, ()=>{ LIVE.pfDoc={}; });
-  db.collection("servicos").onSnapshot(s=>{ LIVE.servicos=s.docs.map(d=>({id:d.id,...d.data()})); LIVE.ctVer++; onModel(); reR("servicos","portfolio","canais"); }, ()=>{ LIVE.servicos=[]; reR("servicos","portfolio","canais"); });
+  db.collection("servicos").onSnapshot(s=>{ LIVE.servicos=s.docs.map(d=>({id:d.id,...d.data()})); LIVE.ctVer++; onModel(); reR("servicos","portfolio","canais","fluxo"); }, ()=>{ LIVE.servicos=[]; reR("servicos","portfolio","canais"); });
   db.collection("acoes").onSnapshot(s=>{ LIVE.acoes=s.docs.map(d=>({id:d.id,...d.data()})); onLive(); }, e=>{ LIVE.err=e.code; onLive(); });
   const docs = s => s.docs.map(d=>({id:d.id,...d.data()}));
   db.collection("lancamentos").onSnapshot(s=>{ LIVE.lanc=docs(s); LIVE.lancVer++; onModel(); }, e=>{ LIVE.err=e.code; onLive(); });
@@ -388,7 +389,7 @@ function subPlanContas(ano){
 }
 let _mt=null, lastLocalWrite=0;
 function onModel(){ clearTimeout(_mt); _mt=setTimeout(()=>{ if(!(CFG&&CFG.empresa&&CFG.estrutura)) return; refreshModel(); const r=curRoute();
-  if (["painel","dre","balanco","canais","projetos","servicos","acompanhamento","orcamento","realizacao","acoes","config","relatorio"].includes(r)){
+  if (["painel","dre","balanco","canais","projetos","servicos","fluxo","acompanhamento","orcamento","realizacao","acoes","config","relatorio"].includes(r)){
     const ae=document.activeElement; const typing = Date.now()-lastLocalWrite>1500 && ae && ae.closest && ae.closest("#main") && /INPUT|TEXTAREA/.test(ae.tagName);
     if (editingCell || typing || emForm() || (r==="realizacao" && (IMP.lines.length||IMP.files.length)) ) { if (r==="realizacao"){ const h=document.getElementById("impHist"); if(h) {} } return; }
     rerenderKeep();
@@ -572,6 +573,7 @@ function arqBody(){
 /*__VENDAS__*/
 /*__PORTFOLIO__*/
 /*__DETALHE__*/
+/*__FLUXO__*/
 /*__SAIPOS__*/
 /* ---------- Router ---------- */
 const ROUTES = Object.keys(V);
@@ -629,7 +631,8 @@ function render(){
   if(r==="servicos") bindServicos();
   if(r==="vendas") bindVendas();
   if(r==="portfolio") bindPortfolio();
-  if(["portfolio","canais","orcamento"].includes(r)) bindAbrir();
+  if(r==="fluxo") bindFluxo();
+  if(["portfolio","canais","orcamento","fluxo"].includes(r)) bindAbrir();
   if(r==="produtos"){ bindPreco(); main.querySelectorAll("[data-scroll]").forEach(a=>a.onclick=e=>{ e.preventDefault(); const t=document.getElementById(a.dataset.scroll); if(t) t.scrollIntoView({block:"start"}); });
     if(ui.goPesquisa){ ui.goPesquisa=false; const t=document.getElementById("pesquisa"); if(t) t.scrollIntoView({block:"start"}); const pr=document.getElementById("cfPreco"); if(pr) pr.focus({preventScroll:true}); } }
   const sp=document.getElementById("simPct"); if(sp) sp.oninput=()=>{ const p=+sp.value/100, g=p*+sp.dataset.big*+sp.dataset.dm; document.getElementById("simPctV").textContent=sp.value+"%"; document.getElementById("simGanho").textContent=brlK(g); document.getElementById("simAno").textContent=brlK(g*12); };
