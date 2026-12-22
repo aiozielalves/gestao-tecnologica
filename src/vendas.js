@@ -11,7 +11,7 @@ const VD_ORIGENS = ["Indicação","Cliente atual","Site / inbound","Prospecção
 const VD_MOTIVOS = ["Preço","Prazo","Escolheu concorrente","Sem orçamento","Projeto adiado / cancelado","Sem retorno","Escopo não atendido","Outro"];
 const ui5 = { vdVista: store.get("vdVista","funil"), vdResp: store.get("vdResp","") };
 const vdEtapa = k => VD_ETAPAS.find(e=>e.k===k) || VD_ETAPAS[0];
-const vdHoje = () => new Date().toISOString().slice(0,10);
+const vdHoje = () => today();
 function vdCalc(o){
   const rec = o.tipo==="servico";
   const meses = rec ? Math.max(1, +o.meses||12) : 1;
@@ -30,7 +30,7 @@ function vdCalc(o){
 const vdValorTxt = (o,c) => c.rec ? `${brl(c.valorMes)}/mês × ${c.meses}` : brl(c.total);
 V.vendas = () => {
   const L = LIVE.oport;
-  const head_ = head("Funil de vendas", "Oportunidades de projetos e serviços em negociação: etapa, valor, probabilidade e próximo passo. Ao ganhar, vira projeto ou contrato com um clique.",
+  const head_ = head("Funil de vendas", "Oportunidades de projetos e serviços em negociação: etapa, valor, probabilidade e próximo passo. Ao marcar como ganho, a oportunidade vira projeto ou serviço e abre na tela certa, conforme o tipo.",
     `<div class="ctl">${readOnly()||!LIVE.db?"":`<button class="btn pri" id="vdNovo">Nova oportunidade</button>`}</div>`);
   if (L==null) return head_ + `${liveBanner()}<div class="empty">Carregando oportunidades…</div>`;
   const resps = [...new Set(L.map(o=>(o.responsavel||"").trim()).filter(Boolean))].sort();
@@ -39,15 +39,15 @@ V.vendas = () => {
   const ab = C.filter(x=>x.c.aberta);
   const pipe = sum(ab.map(x=>x.c.total)), pond = sum(ab.map(x=>x.c.pond));
   const hoje = new Date(), anoMes = d => d ? d.slice(0,7) : "";
-  const esteMes = hoje.toISOString().slice(0,7);
-  const fimTri = new Date(hoje.getFullYear(), hoje.getMonth()+3, 0).toISOString().slice(0,10);
+  const esteMes = today().slice(0,7);
+  const fimTri = ymdLocal(new Date(hoje.getFullYear(), hoje.getMonth()+3, 0));
   const triAb = ab.filter(x=>x.o.fechamento && x.o.fechamento<=fimTri);
   // conversão: últimos 12 meses de oportunidades encerradas
   const corte = Date.now()-365*864e5;
   const enc = C.filter(x=>["ganho","perdido"].includes(x.o.etapa) && (x.o.encerradoEm||x.o.atualizadoEm||0)>=corte);
   const gan = enc.filter(x=>x.o.etapa==="ganho"), per = enc.filter(x=>x.o.etapa==="perdido");
   const conv = enc.length ? gan.length/enc.length : null, convV = enc.length ? sum(gan.map(x=>x.c.total))/Math.max(1,sum(enc.map(x=>x.c.total))) : null;
-  const ganMes = C.filter(x=>x.o.etapa==="ganho" && x.o.encerradoEm && new Date(x.o.encerradoEm).toISOString().slice(0,7)===esteMes);
+  const ganMes = C.filter(x=>x.o.etapa==="ganho" && x.o.encerradoEm && ymdLocal(new Date(x.o.encerradoEm)).slice(0,7)===esteMes);
   const ciclo = gan.filter(x=>x.o.criadoEm&&x.o.encerradoEm).map(x=>(x.o.encerradoEm-x.o.criadoEm)/864e5);
   const alertas = ab.filter(x=>x.c.alerta);
   const kpi = (lab,val,sub) => `<div class="panel kpi"><span class="lab">${lab}</span><span class="val">${val}</span><span class="sub">${sub}</span></div>`;
@@ -76,10 +76,10 @@ V.vendas = () => {
   const lista = `<div class="tw"><table><thead><tr><th>Oportunidade / cliente</th><th style="text-align:left">Tipo</th><th style="text-align:left">Etapa</th><th>Valor</th><th>Prob.</th><th>Ponderado</th><th>Fechamento</th><th>Viabilidade</th><th style="text-align:left">Próximo passo</th><th></th></tr></thead><tbody>
     ${C.slice().sort((a,b)=>VD_ETAPAS.findIndex(e=>e.k===a.o.etapa)-VD_ETAPAS.findIndex(e=>e.k===b.o.etapa)||String(a.o.fechamento||"9").localeCompare(String(b.o.fechamento||"9"))).map(({o,c})=>`<tr>
       <td><b>${esc(o.titulo||"")}</b><div class="dim" style="font-size:12px">${esc(o.cliente||"")}${o.responsavel?` · ${esc(o.responsavel)}`:""}</div></td>
-      <td style="text-align:left">${c.rec?"Serviço":"Projeto"}</td><td style="text-align:left">${vdEtapa(o.etapa).t}${o.etapa==="perdido"&&o.motivoPerda?`<div class="dim" style="font-size:12px">${esc(o.motivoPerda)}</div>`:""}${o.convertido?`<div class="dim" style="font-size:12px">virou ${o.convertido==="servicos"?"contrato":"projeto"}</div>`:""}</td>
+      <td style="text-align:left">${c.rec?"Serviço":"Projeto"}</td><td style="text-align:left">${vdEtapa(o.etapa).t}${o.etapa==="perdido"&&o.motivoPerda?`<div class="dim" style="font-size:12px">${esc(o.motivoPerda)}</div>`:""}${o.convertido?`<div class="dim" style="font-size:12px">virou ${o.convertido==="servicos"?"serviço":"projeto"}</div>`:""}</td>
       <td>${vdValorTxt(o,c)}</td><td>${pc(c.prob,0)}</td><td>${c.aberta?brl(c.pond):"—"}</td><td class="${c.fechAtrasado?"neg":""}">${dt(o.fechamento)}</td><td>${pfPill(pfCalc(o.ficha,c.total))}</td>
       <td style="text-align:left">${esc(o.proxPasso||"")}${o.proxData?` <span class="${c.passoAtrasado?"neg":"dim"}">(${dt(o.proxData)})</span>`:""}</td>
-      <td>${ro?"":`<button class="linkbtn" data-vme="${o.id}">editar</button> <button class="linkbtn" data-vpf="${o.id}">viabilidade</button>${o.etapa==="ganho"&&!o.convertido?` <button class="linkbtn" data-vconv="${o.id}">gerar ${c.rec?"contrato":"projeto"}</button>`:""} <button class="linkbtn danger" data-vdel="${o.id}">excluir</button>`}</td></tr>`).join("")}
+      <td>${ro?"":`<button class="linkbtn" data-vme="${o.id}">editar</button> <button class="linkbtn" data-vpf="${o.id}">viabilidade</button>${o.etapa==="ganho"&&!o.convertido?` <button class="linkbtn" data-vconv="${o.id}">gerar ${c.rec?"serviço":"projeto"}</button>`:""} <button class="linkbtn danger" data-vdel="${o.id}">excluir</button>`}</td></tr>`).join("")}
   </tbody></table></div>`;
   const motivos = {}; per.forEach(x=>{ const k=x.o.motivoPerda||"Não informado"; motivos[k]=(motivos[k]||0)+1; });
   const origens = {}; C.forEach(x=>{ const k=x.o.origem||"Não informada"; (origens[k] ||= {n:0,g:0,v:0}); origens[k].n++; if(x.o.etapa==="ganho"){ origens[k].g++; origens[k].v+=x.c.total; } });
@@ -105,7 +105,7 @@ V.vendas = () => {
     <div class="panel"><h2>Por que perdemos <small>últimos 12 meses</small></h2>${per.length?`<div class="tw"><table><tbody>${Object.entries(motivos).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<tr><td>${esc(k)}</td><td>${n}</td><td class="dim">${pc(n/per.length,0)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">Nenhuma perda registrada.</div>`}</div>
     <div class="panel"><h2>De onde vêm os negócios <small>origem das oportunidades</small></h2><div class="tw"><table><thead><tr><th>Origem</th><th>Oport.</th><th>Ganhas</th><th>Valor ganho</th></tr></thead><tbody>${Object.entries(origens).sort((a,b)=>b[1].v-a[1].v||b[1].n-a[1].n).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.n}</td><td>${v.g}</td><td>${brl(v.v)}</td></tr>`).join("")}</tbody></table></div></div>
   </section>`:""}
-  <p class="src">O funil é a previsão comercial. Ao marcar como ganho, use “gerar projeto” ou “gerar contrato” para levar a oportunidade para Projetos ou Serviços; a receita só entra no DRE quando for faturada (Realização).</p>`;
+  <p class="src">O funil é a previsão comercial. O tipo da oportunidade (projeto ou serviço) define para onde ela vai ao ser ganha. A receita só entra no DRE quando for lançada no realizado.</p>`;
 };
 function vdForm(o, foco){
   o = o || {etapa:"prospeccao", tipo:"projeto", linha:(CANAIS[0]||{}).id, meses:12};
@@ -121,7 +121,7 @@ function vdForm(o, foco){
     ${sel("voEt","Etapa",VD_ETAPAS.map(e=>[e.k,`${e.t} (${e.p}%)`]),o.etapa)}
     ${inp("voProb","Probabilidade (%)",o.prob??"",'type="number" min="0" max="100" step="5" placeholder="padrão da etapa"')}
     <span id="voProj" style="display:contents">${inp("voValor","Valor do projeto (R$)",money(o.valor),'inputmode="decimal"')}</span>
-    <span id="voSrv" style="display:contents">${inp("voMensal","Valor mensal (R$)",money(o.valorMensal),'inputmode="decimal"')}${inp("voMeses","Meses previstos de contrato",o.meses??12,'type="number" min="1" step="1"')}</span>
+    <span id="voSrv" style="display:contents">${inp("voMensal","Valor mensal (R$)",money(o.valorMensal),'inputmode="decimal"')}${inp("voMeses","Meses de contrato",o.meses??12,'type="number" min="1" step="1"')}</span>
     ${inp("voFech","Fechamento previsto",o.fechamento,'type="date"')}
     ${sel("voOrig","Origem",[["",""],...VD_ORIGENS.map(x=>[x,x])],o.origem||"")}
     ${inp("voResp","Responsável",o.responsavel,'maxlength="80"')}
@@ -145,23 +145,24 @@ function vdForm(o, foco){
     if (["ganho","perdido"].includes(et) && !(o.id && ["ganho","perdido"].includes(o.etapa))) d.encerradoEm=Date.now();
     if (!["ganho","perdido"].includes(et)) d.encerradoEm=null;
     box.innerHTML="";
-    if (o.id) write(()=>LIVE.db.doc("oportunidades/"+o.id).set({...o, ...d}), "Oportunidade salva.");
-    else write(()=>LIVE.db.collection("oportunidades").add({...d, criadoEm:Date.now(), criadoPor:LIVE.me}), "Oportunidade adicionada.");
+    const ganhou = et==="ganho" && !o.convertido && o.etapa!=="ganho";
+    write(async()=>{ let id=o.id; const full={...o, ...d}; delete full.id;
+      if (id) await LIVE.db.doc("oportunidades/"+id).set(full); else id=(await LIVE.db.collection("oportunidades").add({...full, criadoEm:Date.now(), criadoPor:LIVE.me})).id;
+      if (ganhou) await vdConverter({...full, id}); }, o.id?"Oportunidade salva.":"Oportunidade adicionada.");
   };
 }
 function vdSet(o, patch, msg){ write(()=>LIVE.db.doc("oportunidades/"+o.id).set({...o, ...patch, atualizadoEm:Date.now(), atualizadoPor:LIVE.me}), msg); }
+/* cria o projeto ou o serviço a partir da oportunidade ganha e abre o detalhe */
 function vdConverter(o){
-  const c=vdCalc(o); const hoje=vdHoje();
-  if (c.rec){
-    const d={cliente:o.cliente||o.titulo, servico:o.titulo, linha:o.linha, status:"ativo", valorMensal:c.valorMes, custoMensal:null, horasMes:null, horasUsadas:null,
-      inicio:hoje, fim:new Date(new Date().setMonth(new Date().getMonth()+c.meses)).toISOString().slice(0,10), renovaAuto:false, mesReajuste:null, indice:"",
-      responsavel:o.responsavel||"", obs:`Gerado do funil de vendas (${o.titulo}). ${o.obs||""}`.trim(), origemOport:o.id, criadoEm:Date.now(), criadoPor:LIVE.me, atualizadoEm:Date.now(), atualizadoPor:LIVE.me};
-    write(async()=>{ await LIVE.db.collection("servicos").add(d); await LIVE.db.doc("oportunidades/"+o.id).set({...o, convertido:"servicos", atualizadoEm:Date.now()}); }, "Contrato criado em Serviços: complete custo, horas e reajuste lá.");
-  } else {
-    const fi=o.ficha||{}; const d={nome:o.titulo, cliente:o.cliente||"", linha:o.linha, status:"andamento", responsavel:o.responsavel||"", inicio:fi.inicio||hoje, fim:fi.fim||null, ...(o.ficha?{ficha:o.ficha}:{}), valor:c.total, faturado:0,
-      custoPrev:null, custoReal:0, horasPrev:null, horasReal:0, avanco:0, obs:`Gerado do funil de vendas. ${o.obs||""}`.trim(), origemOport:o.id, criadoEm:Date.now(), criadoPor:LIVE.me, atualizadoEm:Date.now(), atualizadoPor:LIVE.me};
-    write(async()=>{ await LIVE.db.collection("projetos").add(d); await LIVE.db.doc("oportunidades/"+o.id).set({...o, convertido:"projetos", atualizadoEm:Date.now()}); }, "Projeto criado em Projetos: complete custo e horas previstos lá.");
-  }
+  const c=vdCalc(o), hoje=vdHoje(), fi=o.ficha||{}, ini=fi.inicio||hoje, agora=Date.now();
+  const comum={linha:o.linha, responsavel:o.responsavel||"", ...(o.ficha?{ficha:o.ficha}:{}), ...(o.plano?{plano:o.plano}:{}), obs:`Gerado do funil de vendas. ${o.obs||""}`.trim(), origemOport:o.id, criadoEm:agora, criadoPor:LIVE.me, atualizadoEm:agora, atualizadoPor:LIVE.me};
+  const col=c.rec?"servicos":"projetos";
+  const fimSrv=()=>{ const k=eqYm(ini)+c.meses-1; return `${Math.floor(k/12)}-${pad2(k%12+1)}-${pad2(new Date(Math.floor(k/12),k%12+1,0).getDate())}`; };
+  const d = c.rec
+    ? {...comum, cliente:o.cliente||"", servico:o.titulo, status:"ativo", valorMensal:c.valorMes, custoMensal:null, horasMes:null, horasUsadas:null, inicio:ini, fim:fimSrv(), renovaAuto:false, mesReajuste:null, indice:""}
+    : {...comum, nome:o.titulo, cliente:o.cliente||"", status:"andamento", inicio:ini, fim:fi.fim||null, valor:c.total, faturado:0, custoPrev:pfCalc(fi,0).exec||null, custoReal:0, horasPrev:null, horasReal:0, avanco:0};
+  return write(async()=>{ const ref=await LIVE.db.collection(col).add(d); await LIVE.db.doc("oportunidades/"+o.id).update({convertido:col, convertidoId:ref.id, atualizadoEm:Date.now()});
+    (c.rec?ui4:ui3).sel=ref.id; location.hash="#"+col; }, c.rec?"Serviço criado.":"Projeto criado.");
 }
 function bindVendas(){
   const main=document.getElementById("main"); const byId=id=>LIVE.oport.find(x=>x.id===id);
@@ -174,9 +175,10 @@ function bindVendas(){
   main.querySelectorAll("[data-vpf]").forEach(b=>b.onclick=()=>pfForm("oportunidades", byId(b.dataset.vpf), "vdFormBox"));
   main.querySelectorAll("[data-vwin]").forEach(b=>b.onclick=()=>{ const o=byId(b.dataset.vwin); const pf=pfCalc(o.ficha,vdCalc(o).total);
     if((!pf.avaliado||pf.nota<55) && b.dataset.c!=="1"){ b.dataset.c="1"; b.textContent=pf.avaliado?`nota ${pf.nota} (não aprovar): confirmar ganho?`:"sem análise de viabilidade: confirmar ganho?"; setTimeout(()=>{ b.dataset.c=""; b.textContent="ganho"; },5000); return; }
-    vdSet(o,{etapa:"ganho", prob:null, encerradoEm:Date.now()}, "Oportunidade ganha. Em Lista, use “gerar projeto/contrato”."); });
+    b.disabled=true; const g={...o, etapa:"ganho", prob:null, encerradoEm:Date.now()};
+    write(async()=>{ await LIVE.db.doc("oportunidades/"+o.id).update({etapa:"ganho", prob:null, encerradoEm:g.encerradoEm, atualizadoEm:Date.now(), atualizadoPor:LIVE.me}); if (!o.convertido) await vdConverter(g); }, "Oportunidade ganha."); });
   main.querySelectorAll("[data-vlose]").forEach(b=>b.onclick=()=>{ const o=byId(b.dataset.vlose); vdForm({...o, etapa:"perdido"}, "voMot"); });
-  main.querySelectorAll("[data-vconv]").forEach(b=>b.onclick=()=>{ const o=byId(b.dataset.vconv); if(b.dataset.c!=="1"){ b.dataset.c="1"; b.textContent="confirmar"; setTimeout(()=>{ b.dataset.c=""; b.textContent=vdCalc(o).rec?"gerar contrato":"gerar projeto"; },4000); return; } b.disabled=true; vdConverter(o); });
+  main.querySelectorAll("[data-vconv]").forEach(b=>b.onclick=()=>{ const o=byId(b.dataset.vconv); if(b.dataset.c!=="1"){ b.dataset.c="1"; b.textContent="confirmar"; setTimeout(()=>{ b.dataset.c=""; b.textContent=vdCalc(o).rec?"gerar serviço":"gerar projeto"; },4000); return; } b.disabled=true; vdConverter(o); });
   main.querySelectorAll("[data-vdel]").forEach(b=>b.onclick=()=>{ const id=b.dataset.vdel; if(ui.confirm!==id){ ui.confirm=id; b.textContent="confirmar exclusão"; setTimeout(()=>{ if(ui.confirm===id){ ui.confirm=null; b.textContent="excluir"; } },4000); return; }
     ui.confirm=null; write(()=>LIVE.db.doc("oportunidades/"+id).delete(), "Oportunidade excluída."); });
 }

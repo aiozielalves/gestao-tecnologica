@@ -14,7 +14,7 @@
       <a href="#vendas">Funil de vendas</a>
       <a href="#projetos">Projetos</a>
       <a href="#servicos">Serviços</a>
-      <a href="#canais" id="navCanais">Linhas de receita</a>
+      <a href="#canais" id="navCanais">Receita geral</a>
     </div>
     <div class="navgrp nav"><h6>Orçamento</h6>
       <a href="#orcamento">Planejamento</a>
@@ -152,8 +152,8 @@ V.dre = () => {
       rows+=`<tr class="${tot?"tot":sub?"sub":""}"><td>${esc(x.l)}</td>${vv.map((v,i)=>`<td class="${sh(i)?"":"dim"}">${sh(i)?(isPct(x.l)?pc(v):brlK(v)):"—"}</td>`).join("")}<td>${isPct(x.l)?"":brlK(mode==="orc"?sum(vv):acum(vv,11))}</td></tr>`;
     }
   });
-  const thead = mode==="mes" ? `<tr><th>Linha do DRE</th><th>Real ${M[mes]}</th><th>Plano ${M[mes]}</th><th>Desvio R$</th><th>Desvio %</th><th>Farol</th><th style="text-align:left">Leitura / ação sugerida</th><th>Real acum.</th><th>Farol acum.</th></tr>` : `<tr><th>Linha do DRE</th>${M.map(m=>`<th>${m}</th>`).join("")}<th>Ano</th></tr>`;
-  return head(`Demonstrativo de resultado (DRE) — ${ANO}`, "Realizado × orçado por linha, com farol automático. Os limites são editáveis e recalculam tudo na hora.", `<div class="ctl"><div class="seg" role="group" aria-label="Visão"><button id="mMes" aria-pressed="${mode==="mes"}" ${lastClosed<0?"disabled":""}>Mês</button><button id="mAno" aria-pressed="${mode==="ano"}" ${lastClosed<0?"disabled":""}>Realizado no ano</button><button id="mOrc" aria-pressed="${mode==="orc"}">Orçado no ano</button></div>${mode==="mes"?mesSel():`<div class="ctl">${anoSel()}</div>`}</div>`) +
+  const thead = mode==="mes" ? `<tr><th>Linha do DRE</th><th>Realizado ${M[mes]}</th><th>Planejado ${M[mes]}</th><th>Desvio R$</th><th>Desvio %</th><th>Farol</th><th style="text-align:left">Leitura / ação sugerida</th><th>Real acum.</th><th>Farol acum.</th></tr>` : `<tr><th>Linha do DRE</th>${M.map(m=>`<th>${m}</th>`).join("")}<th>Ano</th></tr>`;
+  return head(`Demonstrativo de resultado (DRE) — ${ANO}`, "Planejado × realizado por linha, com farol automático. Os limites são editáveis e recalculam tudo na hora.", `<div class="ctl"><div class="seg" role="group" aria-label="Visão"><button id="mMes" aria-pressed="${mode==="mes"}" ${lastClosed<0?"disabled":""}>Mês</button><button id="mAno" aria-pressed="${mode==="ano"}" ${lastClosed<0?"disabled":""}>Realizado no ano</button><button id="mOrc" aria-pressed="${mode==="orc"}">Planejado no ano</button></div>${mode==="mes"?mesSel():`<div class="ctl">${anoSel()}</div>`}</div>`) +
   (mode==="mes"?avisoParcial():"") +
   `<section class="panel"><h2>Parâmetros do farol</h2>
     <div class="ctl" style="gap:16px">
@@ -166,12 +166,11 @@ V.dre = () => {
     <div class="legend">${pill({k:"fav",t:"Favorável"})}${pill({k:"med",t:"Na média"})}${pill({k:"ate",t:"Atenção"})}${pill({k:"cri",t:"Crítico"})}<span>Desvios abaixo do mínimo relevante não são sinalizados. Acumulado considera só meses fechados.</span></div>
   </section>
   <section class="panel"><div class="tw"><table><thead>${thead}</thead><tbody>${rows}</tbody></table></div>
-  <p class="src">Realizado e orçado calculados conta a conta (módulos Realização e Planejamento), agrupados pelo papel de cada centro de custo (Configurações).</p></section>`;
+  <p class="src">Realizado e planejado calculados conta a conta (módulos Realização e Planejamento), agrupados pelo papel de cada centro de custo (Configurações).</p></section>`;
 };
 
-V.canais = () => {
-  if (lastClosed<0) return semRealizado("Linhas de receita");
-  if (!D.canais.length) return head("Linhas de receita","Nenhuma linha cadastrada.") + `<div class="empty">Cadastre as linhas de receita em <a href="#config">Administração</a>.</div>`;
+function canaisDetalhe(){
+  if (lastClosed<0 || !D.canais.length) return "";
   const C=D.canais, g=(a,k)=>line(a,k).v;
   const tbl = ({ch,linhas:arr}) => `<div class="panel"><h2><span class="dot" style="background:${ch.cor}"></span> DRE ${esc(ch.nome)} <small>${MF[mes]}</small></h2><div class="tw"><table><thead><tr><th>Linha</th><th>${M[mes]}</th><th>% receita</th><th>Ano</th></tr></thead><tbody>${arr.map(x=>isPct(x.l)?`<tr class="sub"><td>${esc(x.l)}</td><td>${pc(x.v[mes])}</td><td></td><td></td></tr>`:`<tr class="${x.l.startsWith("(-)")?"sub":"tot"}"><td>${esc(x.l)}</td><td>${brl(x.v[mes])}</td><td class="dim">${pc(arr[0].v[mes]?x.v[mes]/arr[0].v[mes]:null)}</td><td>${brlK(acum(x.v,11))}</td></tr>`).join("")}</tbody></table></div></div>`;
   const comDed = C.filter(c=>c.linhas.length>6);
@@ -183,8 +182,7 @@ V.canais = () => {
   const seg=x=>{ let segs=x.comp.map((s,i)=>({n:s.n, v:x.rb?s.v/x.rb:0, c:s.cmv?"var(--warn)":`color-mix(in srgb, var(--bad) ${85-i*14}%, var(--surface))`})).filter(s=>s.v>0.002); segs.push({n:"Sobra (margem)", v:x.mc, c:"var(--good)"});
     return `<div class="stk"><div class="stkh"><span><span class="dot" style="background:${x.c.ch.cor}"></span> <b>${esc(x.c.ch.nome)}</b></span><span class="dim">de cada R$ 100 vendidos sobram <b class="${x.mc>=P.mc?"pos":"neg"}">R$ ${nf1.format(x.mc*100)}</b></span></div><div class="stkbar">${segs.map(s=>`<i style="width:${Math.max(0,s.v*100).toFixed(2)}%;background:${s.c}" title="${esc(s.n)}: R$ ${nf1.format(s.v*100)} de cada R$ 100"></i>`).join("")}</div><div class="stkleg">${segs.map(s=>`<span><i style="background:${s.c}"></i>${esc(s.n)} ${nf1.format(s.v*100)}</span>`).join("")}</div></div>`; };
   const sim = big!==best && best.mc>big.mc;
-  return head(`Linhas de receita — ${MF[mes]} ${ANO}`, "Quanto cada linha de receita fatura, quanto custa entregá-la e quanto sobra para pagar a estrutura.", mesSel()) +
-  `<section class="grid g${Math.min(4,R_.length+1)}">
+  return `<h2 style="margin:6px 0 0">Margem por linha de receita <small class="dim">${MF[mes]} ${ANO}</small></h2><div class="actions">${mesSel()}</div><section class="grid g${Math.min(4,R_.length+1)}">
     ${R_.map(x=>`<div class="panel kpi"><span class="lab"><span class="dot" style="background:${x.c.ch.cor}"></span> ${esc(x.c.ch.nome)}</span><span class="val">${brlK(x.rb)}</span><span class="sub">${pc(tot?x.rb/tot:0,0)} das vendas · margem <b>${pc(x.mc)}</b>${x.cresc!=null?` · <span class="${x.cresc>=0?"pos":"neg"}">${x.cresc>=0?"+":""}${pc(x.cresc)}</span> vs média 3 meses`:""}</span><span class="sub">contribuiu ${brlK(x.lb)} (${pc(totLb?x.lb/totLb:0,0)} da margem total)</span></div>`).join("")}
     ${R_.length>1?`<div class="panel kpi"><span class="lab">Todas as linhas</span><span class="val">${brlK(tot)}</span><span class="sub">margem média <b>${pc(tot?totLb/tot:0)}</b> · ${brlK(totLb)} de contribuição</span><span class="sub">no ano: ${brlK(sum(R_.map(x=>x.rbA)))} vendidos</span></div>`:""}
   </section>
@@ -203,7 +201,7 @@ V.canais = () => {
     ${ded.map(c=>`<tr><td>${esc(c.l.replace("(-) ",""))}</td>${c.v.map((v,i)=>`<td class="${closed[i]&&r[i]?"":"dim"}">${closed[i]&&r[i]?pc(v/r[i]):"—"}</td>`).join("")}</tr>`).join("")}
     <tr class="tot"><td>Total</td>${M.map((_,i)=>`<td>${closed[i]&&r[i]?pc(sum(ded.map(c=>c.v[i]))/r[i]):"—"}</td>`).join("")}</tr>
     </tbody></table></div></section>`; }).join("")}`;
-};
+}
 
 V.produtos = () => {
   if (!LIVE.snap) return snapVazio("Cardápio & preços");
@@ -294,7 +292,9 @@ V.caixa = () => {
 const ST = {aberta:["Aberta","ate"], andamento:["Em andamento","med"], resolvida:["Resolvida","fav"]};
 const LIVE = {projetos:null, servicos:null, oport:null, equipe:null, eqVer:0, pfDoc:null, db:null, user:null, me:null, canWrite:null, pend:null, acoes:null, err:null, members:[], lanc:[], imps:[], saipos:{}, planos:{}, planContas:{}, maps:{}, lancVer:0, planVer:0, _pcSub:{}, hist:{}, snap:null, cfgDocs:null, cfgLoaded:false, cfgVer:0, rels:{}, isAdmin:null};
 const ui = {pendFiltro: store.get("pendFiltro","ativas"), editPend:null, editAcao:null, prefill:null, confirm:null};
-const today = () => new Date().toISOString().slice(0,10);
+/* data no fuso do usuário (toISOString é UTC: à noite já seria amanhã) */
+const ymdLocal = d => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+const today = () => ymdLocal(new Date());
 const fmtDate = s => s ? s.split("-").reverse().join("/") : "";
 const isLate = x => x.prazo && x.status!=="resolvida" && x.prazo < today();
 const respSpan = id => id ? `<span data-uid="${esc(id)}">…</span>` : `<span class="dim">sem responsável</span>`;
@@ -340,11 +340,12 @@ function updateCounts(){
   if(!db){ clearTimeout(timer); LIVE.err="nodb"; onLive(); return; }
   if(user){ try{ LIVE.me=await user.id(); }catch(e){} try{ LIVE.canWrite=await user.can("data.write"); }catch(e){} }
   db.collection("pendencias").onSnapshot(s=>{ clearTimeout(timer); LIVE.err=null; LIVE.pend=s.docs.map(d=>({id:d.id,...d.data()})); onLive(); }, e=>{ clearTimeout(timer); LIVE.err=e.code; onLive(); });
-  db.collection("projetos").onSnapshot(s=>{ LIVE.projetos=s.docs.map(d=>({id:d.id,...d.data()})); const a=document.activeElement; if(["projetos","vendas","portfolio"].includes(curRoute()) && !(a&&a.closest&&a.closest("#prjForm,#pfForm"))) rerenderKeep(); }, ()=>{ LIVE.projetos=[]; if(curRoute()==="projetos") rerenderKeep(); });
-  db.collection("oportunidades").onSnapshot(s=>{ LIVE.oport=s.docs.map(d=>({id:d.id,...d.data()})); const a=document.activeElement; if(["vendas","portfolio"].includes(curRoute()) && !(a&&a.closest&&a.closest("#vdForm,#pfForm"))) rerenderKeep(); }, ()=>{ LIVE.oport=[]; if(["vendas","portfolio"].includes(curRoute())) rerenderKeep(); });
-  db.collection("equipe").onSnapshot(s=>{ LIVE.equipe=s.docs.map(d=>({id:d.id,...d.data()})); LIVE.eqVer++; onModel(); const a=document.activeElement; if(curRoute()==="portfolio" && !(a&&a.closest&&a.closest("#pfEqForm,#pfForm,#pfAcaoForm"))) rerenderKeep(); }, ()=>{ LIVE.equipe=[]; });
-  db.collection("portfolio").onSnapshot(s=>{ const d=s.docs.find(x=>x.id==="estrategia"); LIVE.pfDoc=d?d.data():{}; LIVE.eqVer++; onModel(); const a=document.activeElement; if(curRoute()==="portfolio" && !ui6.pfMetaEdit && !(a&&a.closest&&a.closest("#pfEqForm,#pfForm,#pfAcaoForm"))) rerenderKeep(); }, ()=>{ LIVE.pfDoc={}; });
-  db.collection("servicos").onSnapshot(s=>{ LIVE.servicos=s.docs.map(d=>({id:d.id,...d.data()})); const a=document.activeElement; if(curRoute()==="servicos" && !(a&&a.closest&&a.closest("#srvForm"))) rerenderKeep(); }, ()=>{ LIVE.servicos=[]; if(curRoute()==="servicos") rerenderKeep(); });
+  const reR = (...rs) => { if (rs.includes(curRoute()) && !emForm() && !(curRoute()==="portfolio" && ui6.pfPlanoEdit)) rerenderKeep(); };
+  db.collection("projetos").onSnapshot(s=>{ LIVE.projetos=s.docs.map(d=>({id:d.id,...d.data()})); reR("projetos","vendas","portfolio","canais","servicos"); }, ()=>{ LIVE.projetos=[]; reR("projetos","portfolio","canais"); });
+  db.collection("oportunidades").onSnapshot(s=>{ LIVE.oport=s.docs.map(d=>({id:d.id,...d.data()})); reR("vendas","portfolio"); }, ()=>{ LIVE.oport=[]; reR("vendas","portfolio"); });
+  db.collection("equipe").onSnapshot(s=>{ LIVE.equipe=s.docs.map(d=>({id:d.id,...d.data()})); LIVE.eqVer++; onModel(); reR("portfolio","projetos","servicos"); }, ()=>{ LIVE.equipe=[]; });
+  db.collection("portfolio").onSnapshot(s=>{ const d=s.docs.find(x=>x.id==="estrategia"); LIVE.pfDoc=d?d.data():{}; LIVE.eqVer++; onModel(); if(!ui6.pfMetaEdit) reR("portfolio"); }, ()=>{ LIVE.pfDoc={}; });
+  db.collection("servicos").onSnapshot(s=>{ LIVE.servicos=s.docs.map(d=>({id:d.id,...d.data()})); reR("servicos","portfolio","canais"); }, ()=>{ LIVE.servicos=[]; reR("servicos","portfolio","canais"); });
   db.collection("acoes").onSnapshot(s=>{ LIVE.acoes=s.docs.map(d=>({id:d.id,...d.data()})); onLive(); }, e=>{ LIVE.err=e.code; onLive(); });
   const docs = s => s.docs.map(d=>({id:d.id,...d.data()}));
   db.collection("lancamentos").onSnapshot(s=>{ LIVE.lanc=docs(s); LIVE.lancVer++; onModel(); }, e=>{ LIVE.err=e.code; onLive(); });
@@ -387,9 +388,9 @@ function subPlanContas(ano){
 }
 let _mt=null, lastLocalWrite=0;
 function onModel(){ clearTimeout(_mt); _mt=setTimeout(()=>{ if(!(CFG&&CFG.empresa&&CFG.estrutura)) return; refreshModel(); const r=curRoute();
-  if (["painel","dre","balanco","canais","acompanhamento","orcamento","realizacao","acoes","config","relatorio"].includes(r)){
+  if (["painel","dre","balanco","canais","projetos","servicos","acompanhamento","orcamento","realizacao","acoes","config","relatorio"].includes(r)){
     const ae=document.activeElement; const typing = Date.now()-lastLocalWrite>1500 && ae && ae.closest && ae.closest("#main") && /INPUT|TEXTAREA/.test(ae.tagName);
-    if (editingCell || typing || (r==="realizacao" && (IMP.lines.length||IMP.files.length)) ) { if (r==="realizacao"){ const h=document.getElementById("impHist"); if(h) {} } return; }
+    if (editingCell || typing || emForm() || (r==="realizacao" && (IMP.lines.length||IMP.files.length)) ) { if (r==="realizacao"){ const h=document.getElementById("impHist"); if(h) {} } return; }
     rerenderKeep();
   } }, 250); }
 async function loadMembers(){
@@ -546,7 +547,7 @@ function arqBody(){
       ${node("core","DRE gerencial","Pelo papel de cada centro de custo")}
     </div>
     <div class="stage"><h3>3 · Leituras para decisão</h3>
-      ${node("out","Orçado × realizado","Centro de custo e conta, mês e acumulado")}
+      ${node("out","Planejado × realizado","Centro de custo e conta, mês e acumulado")}
       ${node("out","Farol de desvios","DRE e Painel de gestão, limites editáveis")}
       ${node("out","Plano de ação","Ações por linha do DRE")}
       ${node("out","Governança","Pendências e conferências")}
@@ -570,6 +571,7 @@ function arqBody(){
 /*__SERVICOS__*/
 /*__VENDAS__*/
 /*__PORTFOLIO__*/
+/*__DETALHE__*/
 /*__SAIPOS__*/
 /* ---------- Router ---------- */
 const ROUTES = Object.keys(V);
@@ -627,6 +629,7 @@ function render(){
   if(r==="servicos") bindServicos();
   if(r==="vendas") bindVendas();
   if(r==="portfolio") bindPortfolio();
+  if(r==="portfolio"||r==="canais") bindAbrir();
   if(r==="produtos"){ bindPreco(); main.querySelectorAll("[data-scroll]").forEach(a=>a.onclick=e=>{ e.preventDefault(); const t=document.getElementById(a.dataset.scroll); if(t) t.scrollIntoView({block:"start"}); });
     if(ui.goPesquisa){ ui.goPesquisa=false; const t=document.getElementById("pesquisa"); if(t) t.scrollIntoView({block:"start"}); const pr=document.getElementById("cfPreco"); if(pr) pr.focus({preventScroll:true}); } }
   const sp=document.getElementById("simPct"); if(sp) sp.oninput=()=>{ const p=+sp.value/100, g=p*+sp.dataset.big*+sp.dataset.dm; document.getElementById("simPctV").textContent=sp.value+"%"; document.getElementById("simGanho").textContent=brlK(g); document.getElementById("simAno").textContent=brlK(g*12); };

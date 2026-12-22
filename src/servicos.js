@@ -4,9 +4,13 @@ const SRV_TIPOS = ["Suporte e sustentação","Desenvolvimento contínuo","Hosped
 const SRV_ATIVO = s => s==="ativo" || s==="aviso";
 const ui4 = { srvFiltro: store.get("srvFiltro","ativos") };
 const MESES_ABR = ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
+/* valor na vigência: mensal × meses; contrato sem fim conta 12 meses */
+function srvMeses(s){ const a=eqYm(s.inicio), b=eqYm(s.fim); return a!=null&&b!=null&&b>=a ? b-a+1 : 12; }
+const srvTotal = s => (+s.valorMensal||0)*srvMeses(s);
 function srvCalc(s){
-  const v=+s.valorMensal||0, c=+s.custoMensal||0, hc=+s.horasMes||0, hu=+s.horasUsadas||0;
-  const hoje=new Date(), hojeS=hoje.toISOString().slice(0,10);
+  const cTime=custoTimeMes(s.id,kHoje()), cOutros=+s.custoMensal||0;
+  const v=+s.valorMensal||0, c=cTime+cOutros, hc=+s.horasMes||0, hu=+s.horasUsadas||0;
+  const hoje=new Date(), hojeS=today();
   const margem = v ? (v-c)/v : null;
   const diasFim = s.fim ? Math.round((new Date(s.fim+"T12:00")-hoje)/864e5) : null;
   const vencido = SRV_ATIVO(s.status) && diasFim!=null && diasFim<0 && !s.renovaAuto;
@@ -30,11 +34,11 @@ function srvCalc(s){
     if (venceLogo && !motivos.some(m=>/vence|renova/.test(m))) motivos.push(s.renovaAuto?`renova em ${diasFim} dias`:`vence em ${diasFim} dias`);
     if (reajLogo) motivos.push(mesesReaj===0?"reajuste neste mês":`reajuste em ${MESES_ABR[+s.mesReajuste-1]}`);
   }
-  return {v, c, margem, hc, hu, diasFim, vencido, venceLogo, mesesReaj, reajLogo, horasEstouro, k, motivos, hojeS};
+  return {v, c, cTime, cOutros, margem, hc, hu, diasFim, vencido, venceLogo, mesesReaj, reajLogo, horasEstouro, k, motivos, hojeS};
 }
 V.servicos = () => {
-  const L = LIVE.servicos;
-  const head_ = head("Serviços", "Contratos recorrentes: receita mensal contratada, custo e margem por contrato, horas contratadas × consumidas, renovações e reajustes. Mostra quanto do orçamento de serviços já está garantido em contrato.",
+  const L = LIVE.servicos; const sel=(L||[]).find(x=>x.id===ui4.sel); if (sel) return detView("servicos", sel);
+  const head_ = head("Serviços", "Contratos de serviço: receita, custo do time e margem por contrato, renovações e reajustes. Clique num serviço para alocar o time, planejar entregas e lançar o realizado.",
     `<div class="ctl">${readOnly()||!LIVE.db?"":`<button class="btn pri" id="srvNovo">Novo contrato</button>`}</div>`);
   if (L==null) return head_ + `${liveBanner()}<div class="empty">Carregando contratos…</div>`;
   const C = L.map(s=>({s, c:srvCalc(s)}));
@@ -53,7 +57,7 @@ V.servicos = () => {
   const fpill = k => `<span class="pill p-${k}">${k==="cri"?"Crítico":k==="ate"?"Atenção":"Saudável"}</span>`;
   const dt = d => d ? new Date(d+"T12:00").toLocaleDateString("pt-BR") : "—";
   const rows = vis.map(({s,c})=>`<tr>
-      <td><b>${esc(s.cliente||"—")}</b><div class="dim" style="font-size:12px">${esc(s.servico||"")}${s.responsavel?` · ${esc(s.responsavel)}`:""}</div></td>
+      <td><button class="linkbtn" data-abre="${s.id}"><b>${esc(s.servico||s.cliente||"—")}</b></button><div class="dim" style="font-size:12px">${esc(s.servico?s.cliente||"":"")}${s.responsavel?` · ${esc(s.responsavel)}`:""}</div></td>
       <td style="text-align:left">${esc(linhaNome(s.linha))}</td>
       <td style="text-align:left">${esc((SRV_ST.find(x=>x[0]===s.status)||[,s.status])[1])}</td>
       <td>${brl(c.v)}</td><td>${brl(c.c)}</td>
@@ -78,14 +82,14 @@ V.servicos = () => {
   <div id="srvFormBox"></div>
   <section class="panel"><h2>Contratos</h2>
     <div class="actions">${[["ativos","Ativos"],["alertas","Com alerta"],["proposta","Propostas"],["encerrado","Encerrados"],["todos","Todos"]].map(([k,t])=>`<button class="btn sm" data-sf="${k}" aria-pressed="${f===k}">${t}</button>`).join("")}<span id="liveStatus" class="status" role="status"></span></div>
-    ${vis.length?`<div class="tw"><table><thead><tr><th>Cliente / serviço</th><th style="text-align:left">Linha</th><th style="text-align:left">Status</th><th>Valor mensal</th><th>Custo mensal</th><th>Margem</th><th>Horas (mês)</th><th>Vigência até</th><th>Reajuste</th><th style="text-align:left">Farol</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+    ${vis.length?`<div class="tw"><table><thead><tr><th>Serviço / cliente</th><th style="text-align:left">Linha</th><th style="text-align:left">Status</th><th>Valor mensal</th><th>Custo mensal</th><th>Margem</th><th>Horas (mês)</th><th>Vigência até</th><th>Reajuste</th><th style="text-align:left">Farol</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
       :`<div class="empty">${L.length?"Nenhum contrato neste filtro.":"Nenhum contrato cadastrado. Use “Novo contrato” para montar a carteira recorrente."}</div>`}
   </section>
   ${proxRen.length||proxReaj.length?`<section class="grid g2">
     <div class="panel"><h2>Renovações <small>próximos 90 dias</small></h2>${proxRen.length?`<ul class="prio">${proxRen.map(x=>`<li><b>${esc(x.s.cliente||"—")} · ${brl(x.c.v)}/mês</b><span>${x.c.vencido?"vigência vencida em "+dt(x.s.fim)+": renovar ou encerrar":(x.s.renovaAuto?"renova automaticamente em ":"vence em ")+dt(x.s.fim)+` (${x.c.diasFim} dias)`}</span></li>`).join("")}</ul>`:`<div class="empty">Nenhuma.</div>`}</div>
     <div class="panel"><h2>Reajustes <small>próximos 3 meses</small></h2>${proxReaj.length?`<ul class="prio">${proxReaj.map(x=>`<li><b>${esc(x.s.cliente||"—")} · ${brl(x.c.v)}/mês</b><span>${x.c.mesesReaj===0?"neste mês":"em "+MESES_ABR[+x.s.mesReajuste-1]}${x.s.indice?` · índice ${esc(x.s.indice)}`:""}</span></li>`).join("")}</ul>`:`<div class="empty">Nenhum.</div>`}</div>
   </section>`:""}
-  <p class="src">Os valores aqui são o controle gerencial dos contratos. A receita e o custo que entram no DRE continuam vindo de Realização (arquivos do mês). Horas do mês: informe as consumidas no último mês fechado.</p>`;
+  <p class="src">Custo mensal = time alocado neste mês + outros custos do contrato. Para o DRE valem os lançamentos do realizado, feitos dentro do serviço ou em Realização. Horas do mês: informe as consumidas no último mês fechado.</p>`;
 };
 function srvForm(s){
   s = s || {status:"ativo", linha:(CANAIS.find(c=>/recorr|servi/i.test(c.nome))||CANAIS[0]||{}).id, renovaAuto:true};
@@ -98,7 +102,7 @@ function srvForm(s){
     <label>Linha de receita<select id="svLinha">${CANAIS.map(c=>`<option value="${c.id}" ${c.id===s.linha?"selected":""}>${esc(c.nome)}</option>`).join("")}</select></label>
     <label>Status<select id="svSt">${SRV_ST.map(([k,t])=>`<option value="${k}" ${k===s.status?"selected":""}>${t}</option>`).join("")}</select></label>
     ${inp("svValor","Valor mensal (R$)",money(s.valorMensal),'inputmode="decimal" required')}
-    ${inp("svCusto","Custo mensal previsto (R$)",money(s.custoMensal),'inputmode="decimal"')}
+    ${inp("svCusto","Outros custos mensais, além do time (R$)",money(s.custoMensal),'inputmode="decimal"')}
     ${inp("svHc","Horas contratadas por mês",s.horasMes??"",'inputmode="decimal"')}
     ${inp("svHu","Horas consumidas (último mês)",s.horasUsadas??"",'inputmode="decimal"')}
     ${inp("svIni","Início",s.inicio,'type="date"')}
@@ -124,8 +128,10 @@ function srvForm(s){
   };
 }
 function bindServicos(){
+  const sel=(LIVE.servicos||[]).find(x=>x.id===ui4.sel); if (sel) return bindDet("servicos", sel);
   const main=document.getElementById("main");
   const nb=document.getElementById("srvNovo"); if(nb) nb.onclick=()=>srvForm(null);
+  main.querySelectorAll("[data-abre]").forEach(b=>b.onclick=()=>{ ui4.sel=b.dataset.abre; render(); scrollTo(0,0); });
   main.querySelectorAll("[data-sf]").forEach(b=>b.onclick=()=>{ ui4.srvFiltro=b.dataset.sf; store.set("srvFiltro",ui4.srvFiltro); rerenderKeep(); });
   main.querySelectorAll("[data-se]").forEach(b=>b.onclick=()=>srvForm(LIVE.servicos.find(s=>s.id===b.dataset.se)));
   main.querySelectorAll("[data-sd]").forEach(b=>b.onclick=()=>{ const id=b.dataset.sd; if(ui.confirm!==id){ ui.confirm=id; b.textContent="confirmar exclusão"; setTimeout(()=>{ if(ui.confirm===id){ ui.confirm=null; b.textContent="excluir"; } },4000); return; }

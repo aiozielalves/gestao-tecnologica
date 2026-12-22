@@ -108,22 +108,22 @@ function bindOrcamento(){
 }
 let editingCell=null;
 
-/* ================= Acompanhamento (orçado × realizado por centro de custo e conta) ================= */
+/* ================= Acompanhamento (planejado × realizado por centro de custo e conta) ================= */
 function acompDados(){
   const {R, closed: cl, imp} = realYear(ANO), {P} = planYear(ANO);
   const ytd = (a,i) => a.slice(0,i+1).reduce((s,x,k)=>s+(cl[k]?x:0),0);
-  let rows="", alertas=[];
+  let rows="", alertas=[]; const sr=ui.meta, vz=h=>sr?`<span class="dim">—</span>`:h;
   for (const [g,gn] of GRUPOS){
     const rev=grupoPapel(g)==="receita", open=ui2.acGrp[g]===true;
     const gr=grpSum(R,g), gp=grpSum(P,g); const f=farol(rev?"RECEITA":"(-) x",gr[mes],gp[mes],rev), fa=farol(rev?"RECEITA":"(-) x",ytd(gr,mes),ytd(gp,mes),rev);
-    const anoP=gp.reduce((s,x)=>s+x,0), uso=anoP?ytd(gr,mes)/anoP:0;
-    rows+=`<tr class="tot grp"><td><button class="tg" data-atg="${g}" aria-expanded="${open}">${open?"▾":"▸"}</button> ${esc(gn)}</td><td>${brl(gp[mes])}</td><td>${brl(gr[mes])}</td><td class="${f.k==="cri"||f.k==="ate"?"neg":f.k==="fav"?"pos":""}">${brl(f.dv)}</td><td>${pill(f)}</td><td>${brl(ytd(gp,mes))}</td><td>${brl(ytd(gr,mes))}</td><td>${pill(fa)}</td><td style="text-align:left"><div class="bar" title="${pc(uso)} do orçamento anual"><span style="width:${Math.min(100,uso*100).toFixed(1)}%;${uso>1&&!rev?"background:var(--bad)":""}"></span></div></td><td>${G2DRE[g]&&CATS.includes(G2DRE[g])&&(f.k==="cri"||f.k==="ate")?`<a class="addlink" href="#relatorio" data-prefill="${esc(G2DRE[g])}">+ ação</a>`:""}</td></tr>`;
+    const anoP=gp.reduce((s,x)=>s+x,0), uso=anoP&&!sr?ytd(gr,mes)/anoP:0;
+    rows+=`<tr class="tot grp"><td><button class="tg" data-atg="${g}" aria-expanded="${open}">${open?"▾":"▸"}</button> ${esc(gn)}</td><td>${brl(gp[mes])}</td><td>${vz(brl(gr[mes]))}</td><td class="${sr?"":f.k==="cri"||f.k==="ate"?"neg":f.k==="fav"?"pos":""}">${vz(brl(f.dv))}</td><td>${vz(pill(f))}</td><td>${brl(ytd(gp,mes))}</td><td>${vz(brl(ytd(gr,mes)))}</td><td>${vz(pill(fa))}</td><td style="text-align:left"><div class="bar" title="${pc(uso)} do planejado no ano"><span style="width:${Math.min(100,uso*100).toFixed(1)}%;${uso>1&&!rev?"background:var(--bad)":""}"></span></div></td><td>${G2DRE[g]&&CATS.includes(G2DRE[g])&&(f.k==="cri"||f.k==="ate")?`<a class="addlink" href="#relatorio" data-prefill="${esc(G2DRE[g])}">+ ação</a>`:""}</td></tr>`;
     for (const c of B.contas.filter(c=>c.g===g)){
       const r=R[c.id], p=P[c.id]; const fc=farol(rev?"RECEITA":"(-) x",r[mes],p[mes],rev);
       if ((fc.k==="cri") && Math.abs(fc.dv)>=Math.max(P_MIN(),1000)) alertas.push({c, f:fc, g});
       if (!open) continue;
       const fca=farol(rev?"RECEITA":"(-) x",ytd(r,mes),ytd(p,mes),rev);
-      rows+=`<tr class="sub"><td>${esc(c.n)}${imp[c.id][mes]?` <span class="chip" title="Valor vindo de arquivo importado">importado</span>`:""}</td><td class="dim">${brl(p[mes])}</td><td>${brl(r[mes])}</td><td class="${fc.k==="cri"||fc.k==="ate"?"neg":fc.k==="fav"?"pos":""}">${brl(fc.dv)}</td><td>${pill(fc)}</td><td class="dim">${brl(ytd(p,mes))}</td><td>${brl(ytd(r,mes))}</td><td>${pill(fca)}</td><td></td><td></td></tr>`;
+      rows+=`<tr class="sub"><td>${esc(c.n)}${imp[c.id][mes]?` <span class="chip" title="Valor vindo de arquivo importado">importado</span>`:""}</td><td class="dim">${brl(p[mes])}</td><td>${vz(brl(r[mes]))}</td><td class="${sr?"":fc.k==="cri"||fc.k==="ate"?"neg":fc.k==="fav"?"pos":""}">${vz(brl(fc.dv))}</td><td>${vz(pill(fc))}</td><td class="dim">${brl(ytd(p,mes))}</td><td>${vz(brl(ytd(r,mes)))}</td><td>${vz(pill(fca))}</td><td></td><td></td></tr>`;
     }
   }
   alertas.sort((a,b)=>a.f.eff-b.f.eff);
@@ -131,15 +131,15 @@ function acompDados(){
 }
 V.acompanhamento = () => {
   const {R, closed: cl} = realYear(ANO);
-  if (!cl.some(Boolean)) return head(`Orçado × realizado ${ANO}`, "Acompanhamento do orçamento por centro de custo e conta.", `<div class="ctl">${anoSel()}</div>`) +
+  if (!cl.some(Boolean)) return head(`Planejado × realizado ${ANO}`, "Acompanhamento do planejado por centro de custo e conta.", `<div class="ctl">${anoSel()}</div>`) +
     `<div class="empty">Ainda não há mês realizado em ${ANO}. Envie os arquivos do primeiro mês em <a href="#realizacao">Realização</a>.</div>`;
-  return head(`Orçado × realizado — ${MF[mes]} ${ANO}`, "Cada centro de custo e conta contra o orçamento do mês e do acumulado do ano. Abra um centro de custo para ver as contas.", mesSel()) + acompBody();
+  return head(`Planejado × realizado — ${MF[mes]} ${ANO}`, "Cada centro de custo e conta contra o planejado do mês e do acumulado do ano. Abra um centro de custo para ver as contas.", mesSel()) + acompBody();
 };
 function acompBody(){
   const {rows, alertas, R} = acompDados();
-  return `${alertas.length?`<section class="panel"><h2>Contas com desvio crítico <small>${MF[mes]}</small></h2><div class="tw"><table><thead><tr><th>Conta</th><th style="text-align:left">Centro de custo</th><th>Orçado</th><th>Realizado</th><th>Efeito no resultado</th></tr></thead><tbody>${alertas.slice(0,8).map(a=>`<tr><td>${esc(a.c.n)}</td><td style="text-align:left;font-family:var(--f-body)">${esc(GN[a.g])}</td><td class="dim">${brl(a.f.dv>0&&a.g!=="rec"?P_(a.c.id):P_(a.c.id))}</td><td>${brl(R[a.c.id][mes])}</td><td class="neg">${brl(a.f.eff)}</td></tr>`).join("")}</tbody></table></div></section>`:""}
-  <section class="panel"><h2>Orçado × realizado <small>por centro de custo · abra um centro de custo para ver as contas</small></h2><div class="tw"><table><thead><tr><th>Centro de custo / conta</th><th>Orçado ${M[mes]}</th><th>Realizado ${M[mes]}</th><th>Desvio</th><th>Farol</th><th>Orçado acum.</th><th>Realizado acum.</th><th>Farol acum.</th><th style="text-align:left">Uso do orçamento anual</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-  <p class="src">Orçado: módulo Planejamento (${planCfg(ANO).status==="aprovado"?"aprovado":"rascunho"}). Realizado: histórico importado e arquivos conferidos. Farol com os limites definidos em DRE.</p></section>`;
+  return `<!--pxr-->${alertas.length?`<section class="panel"><h2>Contas com desvio crítico <small>${MF[mes]}</small></h2><div class="tw"><table><thead><tr><th>Conta</th><th style="text-align:left">Centro de custo</th><th>Planejado</th><th>Realizado</th><th>Efeito no resultado</th></tr></thead><tbody>${alertas.slice(0,8).map(a=>`<tr><td>${esc(a.c.n)}</td><td style="text-align:left;font-family:var(--f-body)">${esc(GN[a.g])}</td><td class="dim">${brl(a.f.dv>0&&a.g!=="rec"?P_(a.c.id):P_(a.c.id))}</td><td>${brl(R[a.c.id][mes])}</td><td class="neg">${brl(a.f.eff)}</td></tr>`).join("")}</tbody></table></div></section>`:""}
+  <section class="panel"><h2>Planejado × realizado <small>por centro de custo · abra um centro de custo para ver as contas</small></h2><div class="tw"><table><thead><tr><th>Centro de custo / conta</th><th>Planejado ${M[mes]}</th><th>Realizado ${M[mes]}</th><th>Desvio</th><th>Farol</th><th>Planejado acum.</th><th>Realizado acum.</th><th>Farol acum.</th><th style="text-align:left">Uso do planejado no ano</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+  <p class="src">Planejado: módulo Planejamento (${planCfg(ANO).status==="aprovado"?"aprovado":"rascunho"}). Realizado: histórico importado e arquivos conferidos. ${ui.meta?"Ainda sem mês realizado neste ano. ":""}Farol com os limites definidos em DRE.</p></section><!--pxr-->`;
 }
 const P_MIN = () => P.min;
 const P_ = id => planYear(ANO).P[id][mes];

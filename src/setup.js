@@ -145,7 +145,7 @@ function bindConfig(){
 }
 
 /* ---------- usuários e acessos (Supabase) ---------- */
-const MODULOS_NOMES = [["relatorio","Painel de gestão"],["dre","DRE"],["balanco","Balanço"],["canais","Linhas de receita"],["portfolio","Portfólio de projetos"],["vendas","Funil de vendas"],["projetos","Projetos"],["servicos","Serviços"],["orcamento","Planejamento"],["realizacao","Realização"],["caixa","Fluxo de caixa"],["pendencias","Pendências e fechamento"]];
+const MODULOS_NOMES = [["relatorio","Painel de gestão"],["dre","DRE"],["balanco","Balanço"],["canais","Receita geral"],["portfolio","Portfólio de projetos"],["vendas","Funil de vendas"],["projetos","Projetos"],["servicos","Serviços"],["orcamento","Planejamento"],["realizacao","Realização"],["caixa","Fluxo de caixa"],["pendencias","Pendências e fechamento"]];
 const ACESSO = {membros:null, convites:null};
 function acessosHTML(ro){
   if (!window.GNS) return "";

@@ -4,13 +4,13 @@ const PRJ_ATIVO = s => s==="andamento" || s==="pausado";
 const ui3 = { prjFiltro: store.get("prjFiltro","ativos"), prjEdit: null };
 const nPrj = v => +v || 0;
 function prjCalc(p){
-  const valor=nPrj(p.valor), fat=nPrj(p.faturado), cPrev=nPrj(p.custoPrev), cReal=nPrj(p.custoReal), hPrev=nPrj(p.horasPrev), hReal=nPrj(p.horasReal), av=Math.min(100,Math.max(0,nPrj(p.avanco)))/100;
+  const la=lancAlvo(p.id), valor=nPrj(p.valor), fat=nPrj(p.faturado)+la.rec, cPrev=nPrj(p.custoPrev), cReal=nPrj(p.custoReal)+la.desp, hPrev=nPrj(p.horasPrev), hReal=nPrj(p.horasReal), av=Math.min(100,Math.max(0,avancoFisico(p)))/100;
   const mPrev = valor ? (valor-cPrev)/valor : null;
   // margem esperada no fim: custo real projetado pelo avanço físico (se houver), senão o maior entre previsto e real
   const cProj = av>0 ? Math.max(cReal/av, cReal) : Math.max(cPrev, cReal);
   const mProj = valor ? (valor-cProj)/valor : null;
   const consumo = cPrev ? cReal/cPrev : (cReal ? 1 : 0), hCons = hPrev ? hReal/hPrev : 0;
-  const hoje = new Date().toISOString().slice(0,10), atrasado = PRJ_ATIVO(p.status) && p.fim && p.fim < hoje;
+  const hoje = today(), atrasado = PRJ_ATIVO(p.status) && p.fim && p.fim < hoje;
   let k = "fav";
   if (PRJ_ATIVO(p.status)){
     if ((av>0 && consumo > av+0.15) || (mPrev!=null && mProj!=null && mProj < mPrev-0.10) || atrasado) k="cri";
@@ -20,8 +20,8 @@ function prjCalc(p){
 }
 const linhaNome = id => (CANAIS.find(c=>c.id===id)||{}).nome || "—";
 V.projetos = () => {
-  const L = LIVE.projetos;
-  const head_ = head("Projetos", "Carteira de projetos: valor contratado, custo e horas previstos × realizados, margem esperada e prazos. Use junto com o DRE: aqui o resultado de cada projeto, lá o da empresa.",
+  const L = LIVE.projetos; const sel=(L||[]).find(p=>p.id===ui3.sel); if (sel) return detView("projetos", sel);
+  const head_ = head("Projetos", "Clique num projeto para cadastrar o time e as macroentregas, acompanhar o cronograma, registrar atualizações e lançar o realizado.",
     `<div class="ctl">${readOnly()||!LIVE.db?"":`<button class="btn pri" id="prjNovo">Novo projeto</button>`}</div>`);
   if (L==null) return head_ + `${liveBanner()}<div class="empty">Carregando projetos…</div>`;
   const C = L.map(p=>({p, c:prjCalc(p)}));
@@ -37,7 +37,7 @@ V.projetos = () => {
   const fpill = k => `<span class="pill p-${k==="cri"?"cri":k==="ate"?"ate":"fav"}">${k==="cri"?"Crítico":k==="ate"?"Atenção":"No plano"}</span>`;
   const porLinha = CANAIS.map(ch=>({ch, v:sum(at.filter(x=>x.p.linha===ch.id).map(x=>x.c.valor)), n:at.filter(x=>x.p.linha===ch.id).length})).filter(x=>x.n);
   const rows = vis.map(({p,c})=>`<tr>
-      <td><b>${esc(p.nome)}</b><div class="dim" style="font-size:12px">${esc(p.cliente||"")}${p.responsavel?` · ${esc(p.responsavel)}`:""}</div></td>
+      <td><button class="linkbtn" data-abre="${p.id}"><b>${esc(p.nome)}</b></button><div class="dim" style="font-size:12px">${esc(p.cliente||"")}${p.responsavel?` · ${esc(p.responsavel)}`:""}</div></td>
       <td style="text-align:left">${esc(linhaNome(p.linha))}</td>
       <td style="text-align:left">${esc((PRJ_ST.find(s=>s[0]===p.status)||[,p.status])[1])}${c.atrasado?` <span class="pill p-cri">atrasado</span>`:""}</td>
       <td>${p.fim?new Date(p.fim+"T12:00").toLocaleDateString("pt-BR"):"—"}</td>
@@ -48,7 +48,7 @@ V.projetos = () => {
       <td>${c.mPrev!=null?pc(c.mPrev):"—"}</td>
       <td class="${c.mProj!=null&&c.mProj<0?"neg":""}">${c.mProj!=null?pc(c.mProj):"—"}</td>
       <td>${PRJ_ATIVO(p.status)?fpill(c.k):""}</td><td>${pfPill(pfCalc(p.ficha,c.valor))}</td>
-      <td>${readOnly()||!LIVE.db?"":`<button class="linkbtn" data-pe="${p.id}">editar</button> <button class="linkbtn" data-ppf="${p.id}">viabilidade</button> <button class="linkbtn danger" data-pd="${p.id}">excluir</button>`}</td></tr>`).join("");
+      <td>${readOnly()||!LIVE.db?"":`<button class="linkbtn" data-pe="${p.id}">editar</button> <button class="linkbtn" data-mvs="${p.id}">mover para Serviços</button> <button class="linkbtn danger" data-pd="${p.id}">excluir</button>`}</td></tr>`).join("");
   return head_ + `${liveBanner()}
   <section class="grid g4">
     ${kpi("Carteira ativa", brlK(carteira), `${at.length} projeto${at.length===1?"":"s"} em andamento ou pausado${at.length===1?"":"s"}`)}
@@ -63,7 +63,7 @@ V.projetos = () => {
       :`<div class="empty">${L.length?"Nenhum projeto neste filtro.":"Nenhum projeto cadastrado. Use “Novo projeto” para começar a carteira."}</div>`}
   </section>
   ${porLinha.length?`<section class="panel"><h2>Carteira ativa por linha de receita</h2><div class="tw"><table><tbody>${porLinha.map(x=>`<tr><td><span class="dot" style="background:${x.ch.cor}"></span> ${esc(x.ch.nome)}</td><td>${x.n} projeto(s)</td><td>${brlK(x.v)}</td><td class="dim">${pc(carteira?x.v/carteira:0,0)}</td></tr>`).join("")}</tbody></table></div></section>`:""}
-  <p class="src">O faturamento e os custos lançados aqui são o controle gerencial de cada projeto. A receita e os custos que entram no DRE continuam vindo de Realização (arquivos do mês), nas contas da linha de receita e de Custo dos serviços prestados.</p>`;
+  <p class="src">Faturado e custo real = saldo anterior do cadastro + lançamentos do realizado vinculados ao projeto (feitos dentro do projeto ou em Realização). Os lançamentos entram também no DRE.</p>`;
 };
 function prjForm(p){
   p = p || {status:"andamento", linha:(CANAIS[0]||{}).id};
@@ -78,12 +78,12 @@ function prjForm(p){
     ${inp("pjIni","Início",p.inicio,'type="date"')}
     ${inp("pjFim","Entrega prevista",p.fim,'type="date"')}
     ${inp("pjValor","Valor do contrato (R$)",p.valor!=null?nf2.format(p.valor):"",'inputmode="decimal"')}
-    ${inp("pjFat","Já faturado (R$)",p.faturado!=null?nf2.format(p.faturado):"",'inputmode="decimal"')}
+    ${inp("pjFat","Faturado antes dos lançamentos (R$)",p.faturado!=null?nf2.format(p.faturado):"",'inputmode="decimal"')}
     ${inp("pjCp","Custo previsto (R$)",p.custoPrev!=null?nf2.format(p.custoPrev):"",'inputmode="decimal"')}
-    ${inp("pjCr","Custo realizado (R$)",p.custoReal!=null?nf2.format(p.custoReal):"",'inputmode="decimal"')}
+    ${inp("pjCr","Custo antes dos lançamentos (R$)",p.custoReal!=null?nf2.format(p.custoReal):"",'inputmode="decimal"')}
     ${inp("pjHp","Horas previstas",p.horasPrev??"",'inputmode="decimal"')}
     ${inp("pjHr","Horas realizadas",p.horasReal??"",'inputmode="decimal"')}
-    ${inp("pjAv","Avanço físico (%)",p.avanco??"",'type="number" min="0" max="100" step="1"')}
+    ${(p.entregas||[]).length?`<label>Avanço físico<input value="${nf0.format(avancoFisico(p))}% (pelas macroentregas)" disabled></label>`:inp("pjAv","Avanço físico (%)",p.avanco??"",'type="number" min="0" max="100" step="1"')}
     <label class="full">Observações<textarea id="pjObs" maxlength="1000">${esc(p.obs||"")}</textarea></label>
   </div><div class="actions"><button class="btn pri" type="submit">Salvar projeto</button><button class="btn" type="button" id="pjCanc">Cancelar</button></div></form>`;
   const $=id=>document.getElementById(id), num=id=>parseBR($(id).value);
@@ -92,7 +92,7 @@ function prjForm(p){
   $("prjForm").onsubmit=e=>{ e.preventDefault();
     const d={nome:$("pjNome").value.trim(), cliente:$("pjCli").value.trim(), linha:$("pjLinha").value, status:$("pjSt").value, responsavel:$("pjResp").value.trim(),
       inicio:$("pjIni").value||null, fim:$("pjFim").value||null, valor:num("pjValor"), faturado:num("pjFat"), custoPrev:num("pjCp"), custoReal:num("pjCr"),
-      horasPrev:num("pjHp"), horasReal:num("pjHr"), avanco:num("pjAv"), obs:$("pjObs").value.trim(), atualizadoEm:Date.now(), atualizadoPor:LIVE.me};
+      horasPrev:num("pjHp"), horasReal:num("pjHr"), avanco:$("pjAv")?num("pjAv"):(p.avanco??null), obs:$("pjObs").value.trim(), atualizadoEm:Date.now(), atualizadoPor:LIVE.me};
     if(!d.nome) return;
     box.innerHTML="";
     if (p.id) write(()=>LIVE.db.doc("projetos/"+p.id).set({...p, ...d}), "Projeto salvo.");
@@ -100,11 +100,13 @@ function prjForm(p){
   };
 }
 function bindProjetos(){
+  const sel=(LIVE.projetos||[]).find(p=>p.id===ui3.sel); if (sel) return bindDet("projetos", sel);
   const main=document.getElementById("main");
   const nb=document.getElementById("prjNovo"); if(nb) nb.onclick=()=>prjForm(null);
   main.querySelectorAll("[data-pf2]").forEach(b=>b.onclick=()=>{ ui3.prjFiltro=b.dataset.pf2; store.set("prjFiltro",ui3.prjFiltro); rerenderKeep(); });
   main.querySelectorAll("[data-pe]").forEach(b=>b.onclick=()=>prjForm(LIVE.projetos.find(p=>p.id===b.dataset.pe)));
-  main.querySelectorAll("[data-ppf]").forEach(b=>b.onclick=()=>pfForm("projetos", LIVE.projetos.find(p=>p.id===b.dataset.ppf), "prjFormBox"));
+  main.querySelectorAll("[data-abre]").forEach(b=>b.onclick=()=>{ ui3.sel=b.dataset.abre; render(); scrollTo(0,0); });
+  main.querySelectorAll("[data-mvs]").forEach(b=>b.onclick=()=>confirma2(b,"confirmar: virar serviço",()=>prjParaServico(LIVE.projetos.find(p=>p.id===b.dataset.mvs))));
   main.querySelectorAll("[data-pd]").forEach(b=>b.onclick=()=>{ const id=b.dataset.pd; if(ui.confirm!==id){ ui.confirm=id; b.textContent="confirmar exclusão"; setTimeout(()=>{ if(ui.confirm===id){ ui.confirm=null; b.textContent="excluir"; } },4000); return; }
     ui.confirm=null; write(()=>LIVE.db.doc("projetos/"+id).delete(), "Projeto excluído."); });
 }

@@ -146,9 +146,9 @@ V.realizacao = () => {
   const have = tipos => tipos.some(t => imps.some(i=>(i.arquivos||[]).some(a=>a.tipo===t)) || IMP.files.some(f=>f.tipo===t&&f.st==="ok") || (t==="Itens vendidos Saipos" && (!!LIVE.saipos[ym]||!!IMP.saipos)));
   const years=anosDisponiveis();
   const CA=(CFG.estrutura.conectores||{}).contaAzul!==false;
-  return head("Realização", "Envie os arquivos do mês como a empresa já recebe: relatórios de faturamento, extratos do sistema financeiro e comprovantes. A plataforma lê, classifica por conta e, depois da sua conferência, atualiza orçado × realizado, DRE e farol.",
+  return head("Realização", "Lance à mão as receitas e despesas realizadas ou importe os arquivos do mês. Tudo o que é gravado aqui atualiza o Planejado × realizado, o DRE e o Painel de gestão.",
     `<div class="ctl"><label for="impMes">Competência</label><select id="impMes">${years.flatMap(y=>M.map((m,i)=>`<option value="${y}-${i+1}" ${y===ano&&i+1===mes?"selected":""}>${MF[i]} ${y}</option>`)).join("")}</select></div>`) +
-  `${liveBanner()}<section class="grid gmain">
+  `${liveBanner()}${lancMesView(ano,mes)}<h2 style="margin:6px 0 0">Importar arquivos <small class="dim">opcional</small></h2><section class="grid gmain">
     <div class="panel"><h2>1 · Arquivos de ${MF[mes-1]} ${ano}</h2>
       <label class="drop" id="drop" for="impInput" tabindex="0"><b>Arraste os arquivos aqui</b><span>ou clique para escolher · CSV, XLSX, PDF, PNG, JPG</span></label>${fileInput()}
       ${CA?`<label class="chk"><input type="checkbox" id="caTodos" ${IMP.caTodos?"checked":""}> CSV do Conta Azul: importar todos os meses do arquivo (carga de histórico)</label>`:""}
@@ -221,7 +221,7 @@ async function commitImport(){
     if (IMP.saipos) await LIVE.db.doc("saipos/"+ymKey(ano,mes)).set({...IMP.saipos, importacao:ref.id, criadoEm:Date.now()});
     for (const l of IMP.lines.filter(l=>l.learn&&l.cat&&l.conta)) await LIVE.db.doc("mapeamentos/"+slugKey(l.cat)).set({categoria:l.cat, conta:l.conta});
     IMP.files=[]; IMP.lines=[]; IMP.saipos=null;
-    setStatus(`Importação gravada: ${inc.length} lançamentos. Orçado × realizado, DRE e farol já foram atualizados.`);
+    setStatus(`Importação gravada: ${inc.length} lançamentos. Planejado × realizado, DRE e farol já foram atualizados.`);
     rerenderKeep();
   }catch(e){ setStatus(e&&e.code==="not_granted"?"Você tem acesso só de leitura.":"Falha ao gravar ("+(e&&e.code||e.message)+"). Parte dos lançamentos pode ter sido gravada: confira em Importações gravadas.", true); btn.disabled=false; }
 }
@@ -233,6 +233,7 @@ async function undoImport(id){
   catch(e){ setStatus("Não foi possível desfazer ("+(e&&e.code||"erro")+").", true); }
 }
 function bindRealizacao(){
+  bindLanc(); const lr=document.getElementById("lmRec"), ld=document.getElementById("lmDesp"); if(lr) lr.onclick=()=>lmForm(null,"receita"); if(ld) ld.onclick=()=>lmForm(null,"despesa");
   const ct=document.getElementById("caTodos"); if(ct) ct.onchange=()=>{ IMP.caTodos=ct.checked; };
   const sel=document.getElementById("impMes"); if(sel) sel.onchange=()=>{ const [a,m]=sel.value.split("-").map(Number); if (IMP.lines.length||IMP.files.length){ IMP.files=[]; IMP.lines=[]; IMP.saipos=null; } IMP.ym={ano:a,mes:m}; rerenderKeep(); };
   const inp=document.getElementById("impInput"), drop=document.getElementById("drop");

@@ -49,23 +49,23 @@ function eqContaPadrao(e){
   const bol = /bolsa/i.test((e.rubrica||"")+" "+(e.funcao||"")) ? fx.find(c=>/bolsa/i.test(c.n)) : null;
   return (dir || bol || fx.find(c=>/sal[aá]rio/i.test(c.n)) || fx[0] || {}).id || null;
 }
-/* 12 meses do ano: null fora do período da pessoa; senão {v, alvo} (alvo = projeto que cobre o mês ou "estrutura") */
+/* 12 meses do ano: null fora do período da pessoa; senão {v, alvo} (alvo = projeto ou serviço do mês, ou "estrutura"; prj = coberto por projeto). Time de serviço não é expurgado: quem paga é a receita do contrato */
 function eqMeses(e, ano){
   const a=eqYm(e.inicio), b=eqYm(e.fim), ps=eqPeriodos(e);
   return Array.from({length:12},(_,i)=>{ const k=ano*12+i; if (!((a==null||k>=a) && (b==null||k<=b))) return null;
     const p=ps.find(p=>{ const x=eqYm(p.inicio||e.inicio), y=eqYm(p.fim||e.fim); return (x==null||k>=x) && (y==null||k<=y); });
-    return {v:+e.mensal||0, alvo:p?p.alvo:"estrutura"}; });
+    return {v:+e.mensal||0, alvo:p?p.alvo:"estrutura", prj:!!p && p.tipo!=="servico"}; });
 }
 function eqPlanAno(ano, exp=eqExpurga()){
   const out = {};
   for (const e of (LIVE.equipe||[])){ const id=eqContaPadrao(e); if (!id) continue; const ms=eqMeses(e,ano), v=(out[id] ||= zeros());
-    ms.forEach((m,i)=>{ if (m && !(exp && m.alvo!=="estrutura")) v[i] += m.v; }); }
+    ms.forEach((m,i)=>{ if (m && !(exp && m.prj)) v[i] += m.v; }); }
   for (const id of Object.keys(out)) if (!out[id].some(Boolean)) delete out[id];
   return out;
 }
 function eqResumoAno(ano){
   const integral=zeros(), coberto=zeros();
-  for (const e of (LIVE.equipe||[])) eqMeses(e,ano).forEach((m,i)=>{ if(!m) return; integral[i]+=m.v; if(m.alvo!=="estrutura") coberto[i]+=m.v; });
+  for (const e of (LIVE.equipe||[])) eqMeses(e,ano).forEach((m,i)=>{ if(!m) return; integral[i]+=m.v; if(m.prj) coberto[i]+=m.v; });
   const exp=eqExpurga(), it=integral.reduce((s,x)=>s+x,0), ct=coberto.reduce((s,x)=>s+x,0);
   return {integral, coberto, exp, it, ct, lancado: exp ? it-ct : it};
 }
