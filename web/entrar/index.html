@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Entrar | Gestão Tecnológica</title>
+<link rel="icon" href="../css/simbolo.svg" type="image/svg+xml"><meta name="theme-color" content="#101214">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..750&display=swap">
+<link rel="stylesheet" href="../css/tokens.css?v=b772d2f3">
+<link rel="stylesheet" href="../css/entrar.css?v=1da96c79"><meta name="robots" content="noindex">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="../js/config.js?v=43b0b810"></script>
+</head><body>
+<div class="fundo"><main class="larg entrada">
+  <div class="larguinha">
+    <div class="marca"><span class="gt-logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="18" width="6" height="10" rx="1.5" fill="currentColor"/><rect x="13" y="11" width="6" height="17" rx="1.5" fill="currentColor"/><rect x="22" y="4" width="6" height="24" rx="1.5" fill="#3d7dff"/></svg>Gestão Tecnológica</span></div>
+    <h1>Um acesso.<br><em>Toda a sua gestão.</em></h1>
+    <p class="sub">Metas, projetos, contratos e resultado da sua empresa de tecnologia em um só lugar.</p>
+  </div>
+  <div class="cartao" id="cartao">
+    <section id="secLogin" hidden>
+      <h2>Entre na sua conta</h2><p>Use o e-mail do seu convite.</p>
+      <form id="fSenha"><label>E-mail<input type="email" id="email" required autocomplete="email"></label><label>Senha<input type="password" id="senha" required autocomplete="current-password"></label><button class="bt cheio" type="submit">Entrar</button></form>
+      <div class="rodape"><button class="txt" type="button" id="irLink">Primeiro acesso ou esqueci a senha</button><button class="txt" type="button" id="irLista" hidden>Voltar para a escolha da empresa</button></div>
+    </section>
+    <section id="secLink" hidden>
+      <h2>Receba um link de acesso</h2><p>Enviamos um link para o e-mail do seu convite. Depois de entrar, você cria a sua senha.</p>
+      <form id="fLink"><label>E-mail<input type="email" id="emailLink" required autocomplete="email"></label><button class="bt cheio" type="submit">Enviar link</button><button class="bt linha" type="button" id="google" hidden>Entrar com Google</button></form>
+      <form id="fCod" hidden style="margin-top:18px"><label>Código do e-mail, se houver<input id="codigo" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,12}" required></label><button class="bt linha" type="submit">Entrar com o código</button></form>
+      <div class="rodape"><button class="txt" type="button" id="irSenha">Entrar com senha</button></div>
+    </section>
+    <section id="secSenha" hidden>
+      <h2>Crie sua senha</h2><p>Nos próximos acessos, você entra direto com ela.</p>
+      <form id="fNova"><input type="email" id="emailSenha" autocomplete="username" hidden><label>Nova senha<input type="password" id="nova1" required minlength="8" autocomplete="new-password"></label><label>Repita a senha<input type="password" id="nova2" required minlength="8" autocomplete="new-password"></label><button class="bt cheio" type="submit">Salvar senha</button></form>
+      <div class="rodape"><button class="txt" type="button" id="depois">Agora não</button></div>
+    </section>
+    <section id="secLista" hidden>
+      <h2 id="listaTit" tabindex="-1">Escolha a empresa</h2><p id="quem"></p>
+      <div id="lista"></div>
+      <div class="rodape"><button class="txt" type="button" id="sair">Sair</button></div>
+    </section>
+    <p id="msg" role="status">Verificando seu acesso…</p>
+  </div>
+</main></div>
+
+<script>
+/* Entrada única da Gestão Tecnológica: login, criação de senha e escolha da empresa. */
+{
+  const CFG = window.GN_CONFIG || {};
+  const q = new URLSearchParams(location.search), empresa = q.get("empresa"), querConsole = q.get("console") === "1";
+  const PAPEIS = { admin_empresa: "Administrador", gestor: "Gestor", financeiro: "Financeiro", leitor: "Leitor", plataforma: "Administrador da plataforma" };
+  const volta = new URLSearchParams(location.hash.slice(1)), porLink = volta.has("access_token"), linkRuim = volta.has("error_description") || q.has("error_description");
+  const $ = id => document.getElementById(id), esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const sb = CFG.supabaseUrl && window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: true, detectSessionInUrl: true } });
+  const url = slug => "../?empresa=" + encodeURIComponent(slug), CONSOLE = "../admin.html";
+  let acesso = null;   // { email, admin, falha, empresas } ou null, sem sessão
+
+  const msg = (t, erro) => { $("msg").textContent = t || ""; $("msg").className = erro ? "erro" : ""; };
+  const mostra = sec => ["secLogin", "secLink", "secSenha", "secLista"].forEach(s => { $(s).hidden = s !== sec; });
+  const ocupado = (form, sim) => form.querySelectorAll("button").forEach(b => { b.disabled = sim; });
+  const semRede = e => !e.status || e.status >= 500 || /fetch|network|timeout/i.test(e.message || "");
+
+  /* o que a pessoa enxerga */
+  async function lerTudo() {
+    acesso = null;
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) return;
+    try { await sb.rpc("aceitar_convites"); } catch (e) {}
+    const uid = session.user.id;
+    const [adm, emps, mem] = await Promise.all([
+      sb.from("plataforma_admins").select("user_id").eq("user_id", uid).maybeSingle(),
+      sb.from("empresas").select("id,slug,nome").eq("plataforma", false).order("nome"),
+      sb.from("membros").select("empresa_id,papel,ativo").eq("user_id", uid)]);
+    const admin = !!adm.data, empresas = (emps.data || []).map(e => { const m = (mem.data || []).find(x => x.empresa_id === e.id && x.ativo !== false); return m || admin ? { slug: e.slug, nome: e.nome, papel: m ? m.papel : "plataforma" } : null; }).filter(Boolean);
+    acesso = { email: session.user.email, admin, falha: !!(adm.error || emps.error || mem.error), empresas };
+  }
+
+  function escolha() {
+    const L = acesso.empresas; $("quem").textContent = `Você entrou como ${acesso.email}.`;
+    $("lista").innerHTML = acesso.falha ? `<p>Não respondeu agora. Tente de novo em alguns minutos.</p>` : `<div class="grupo"><ul>${L.map(e => `<li><a href="${esc(url(e.slug))}">${esc(e.nome)}<span>${esc(PAPEIS[e.papel] || "")}</span></a></li>`).join("")}${acesso.admin ? `<li><a href="${CONSOLE}">Console do administrador<span>Clientes e modelos</span></a></li>` : ""}</ul>${L.length || acesso.admin ? "" : "<p>Nenhuma empresa liberada para o seu e-mail. Peça um convite ao administrador.</p>"}</div>`;
+    mostra("secLista"); msg("");
+  }
+  function login(texto, erro) {
+    if (acesso && !$("email").value) $("email").value = acesso.email;
+    $("irLista").hidden = !acesso; mostra("secLogin"); msg(texto, erro); ($("email").value ? $("senha") : $("email")).focus();
+  }
+  /* depois de entrar: vai direto quando só há um destino possível */
+  function seguir() {
+    if (!acesso || acesso.falha) return false;
+    if (querConsole && acesso.admin) return location.assign(CONSOLE), true;
+    if (empresa && acesso.empresas.some(e => e.slug === empresa)) return location.assign(url(empresa)), true;
+    if (acesso.empresas.length === 1 && !acesso.admin) return location.assign(url(acesso.empresas[0].slug)), true;
+    return false;
+  }
+  const seguirOuEscolher = () => { if (!acesso) return login("Não foi possível verificar seu acesso. Entre de novo.", true); if (!seguir()) escolha(); };
+
+  $("fSenha").onsubmit = async e => { e.preventDefault(); const f = e.target; msg("Entrando…"); ocupado(f, true);
+    const error = await sb.auth.signInWithPassword({ email: $("email").value.trim(), password: $("senha").value }).then(x => x.error, err => err);
+    if (error) { ocupado(f, false);
+      return msg(/not confirmed/i.test(error.message) ? "Este e-mail ainda não foi confirmado. Use o link de primeiro acesso."
+        : /rate limit|security purposes/i.test(error.message) ? "Muitas tentativas. Aguarde alguns minutos."
+        : semRede(error) ? "Não foi possível conectar. Verifique sua internet e tente de novo."
+        : "E-mail ou senha incorretos. Se ainda não criou a senha, use o primeiro acesso.", true); }
+    $("senha").value = ""; msg("Abrindo…"); await lerTudo(); ocupado(f, false); seguirOuEscolher(); };
+
+  /* primeiro acesso ou senha esquecida: link por e-mail e, na volta, a criação da senha */
+  const destino = () => { const u = new URL(location.pathname, location.origin); if (empresa) u.searchParams.set("empresa", empresa); return u.href; };
+  function criarSenha() { $("emailSenha").value = acesso.email; mostra("secSenha"); msg(""); $("nova1").focus(); }
+  $("irLink").onclick = () => { $("emailLink").value = $("email").value; $("fCod").hidden = true; mostra("secLink"); msg(""); };
+  $("irSenha").onclick = () => login();
+  $("irLista").onclick = escolha;
+  $("google").hidden = !CFG.google;
+  $("google").onclick = async () => { const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: destino() } }); if (error) msg("Não foi possível abrir o login do Google.", true); };
+  $("fLink").onsubmit = async e => { e.preventDefault(); const f = e.target, email = $("emailLink").value.trim(); msg("Enviando…"); ocupado(f, true);
+    const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: destino() } }); ocupado(f, false);
+    if (error) return msg(/signups not allowed|user not found/i.test(error.message) ? "Este e-mail ainda não tem convite. Peça acesso ao administrador." : /rate limit|security purposes/i.test(error.message) ? "Muitas tentativas. Aguarde alguns minutos." : "Não foi possível enviar o link. Tente de novo.", true);
+    $("fCod").hidden = false; msg(`Link enviado para ${email}. Abra o e-mail mais recente neste aparelho (veja também o spam).`); };
+  $("fCod").onsubmit = async e => { e.preventDefault(); msg("Verificando…");
+    const { error } = await sb.auth.verifyOtp({ email: $("emailLink").value.trim(), token: $("codigo").value.replace(/\D/g, ""), type: "email" });
+    if (error) return msg("Código inválido ou vencido. Confira o último e-mail ou peça um novo link.", true);
+    await lerTudo(); if (!acesso) return seguirOuEscolher(); criarSenha(); };
+  $("fNova").onsubmit = async e => { e.preventDefault(); const f = e.target, senha = $("nova1").value, data = { senha_definida: true };
+    if (senha !== $("nova2").value) return msg("As senhas não conferem.", true);
+    msg("Salvando…"); ocupado(f, true); let { error } = await sb.auth.updateUser({ password: senha, data });
+    if (error && error.code === "same_password") ({ error } = await sb.auth.updateUser({ data }));
+    ocupado(f, false);
+    if (error) return msg(/weak|short|characters/i.test(error.message) ? "Senha fraca. Use letras e números, com 8 caracteres ou mais." : `Não foi possível salvar (${error.message}).`, true);
+    f.reset(); msg("Senha salva."); seguirOuEscolher(); };
+  $("depois").onclick = seguirOuEscolher;
+  const sair = async () => { await sb.auth.signOut().catch(() => {}); acesso = null; login("Você saiu."); };
+  $("sair").onclick = () => { msg("Saindo…"); sair(); };
+
+  (async () => {
+    if (!CFG.supabaseUrl) { mostra(""); return msg("A plataforma está em configuração. Volte em breve.", true); }
+    if (q.get("sair")) { history.replaceState(null, "", location.pathname); return sair(); }
+    await lerTudo();
+    if (linkRuim) history.replaceState(null, "", location.pathname);
+    if (linkRuim || q.get("erro") === "link") return login("O link do e-mail venceu ou já foi usado. Peça um novo em “Primeiro acesso”.", true);
+    if (!acesso) return login();
+    if (porLink) return criarSenha();
+    if ((empresa || querConsole) && seguir()) return;
+    escolha();
+  })().catch(e => { console.error(e); acesso = null; login("Não foi possível verificar seu acesso. Entre de novo.", true); });
+}
+</script>
+</body></html>
