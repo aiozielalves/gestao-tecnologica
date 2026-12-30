@@ -1,0 +1,7 @@
+{
+  "destaque": "azul",
+  "paletas": {
+    "azul":  { "accent": "#1d5fe0", "accentHover": "#174fbd", "accentSoft": "#e8effd", "claro": "#7db0ff", "brilho": "61,125,255", "logo": "#3d7dff", "grafico": "#4a8cff" },
+    "verde": { "accent": "#0b7a4b", "accentHover": "#08633d", "accentSoft": "#e2f4ea", "claro": "#5fd79b", "brilho": "24,178,107", "logo": "#17a865", "grafico": "#1fa865" }
+  }
+}

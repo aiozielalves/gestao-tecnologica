@@ -38,7 +38,7 @@ function srvCalc(s){
 }
 V.servicos = () => {
   const L = LIVE.servicos; const sel=(L||[]).find(x=>x.id===ui4.sel); if (sel) return detView("servicos", sel);
-  const head_ = head("Serviços", "Contratos de serviço: receita, custo do time e margem por contrato, renovações e reajustes. Clique num serviço para alocar o time, planejar entregas e lançar o realizado.",
+  const head_ = head("Serviços", "Receita, custo e margem por contrato. Clique num serviço para alocar o time, planejar entregas e lançar o realizado.",
     `<div class="ctl">${readOnly()||!LIVE.db?"":`<button class="btn pri" id="srvNovo">Novo contrato</button>`}</div>`);
   if (L==null) return head_ + `${liveBanner()}<div class="empty">Carregando contratos…</div>`;
   const C = L.map(s=>({s, c:srvCalc(s)}));
@@ -57,39 +57,38 @@ V.servicos = () => {
   const fpill = k => `<span class="pill p-${k}">${k==="cri"?"Crítico":k==="ate"?"Atenção":"Saudável"}</span>`;
   const dt = d => d ? new Date(d+"T12:00").toLocaleDateString("pt-BR") : "—";
   const rows = vis.map(({s,c})=>`<tr>
-      <td><button class="linkbtn" data-abre="${s.id}"><b>${esc(s.servico||s.cliente||"—")}</b></button><div class="dim" style="font-size:12px">${esc(s.servico?s.cliente||"":"")}${s.responsavel?` · ${esc(s.responsavel)}`:""}</div></td>
-      <td style="text-align:left">${esc(linhaNome(s.linha))}</td>
-      <td style="text-align:left">${esc((SRV_ST.find(x=>x[0]===s.status)||[,s.status])[1])}</td>
-      <td>${brl(c.v)}</td><td>${brl(c.c)}</td>
+      <td><button class="linkbtn" data-abre="${s.id}"><b>${esc(s.servico||s.cliente||"—")}</b></button><small>${esc(s.servico?s.cliente||"":"")}${s.responsavel?` · ${esc(s.responsavel)}`:""}</small></td>
+      <td class="tx">${esc((SRV_ST.find(x=>x[0]===s.status)||[,s.status])[1])}<small><span class="dot" style="background:${(CANAIS.find(x=>x.id===s.linha)||{}).cor||"var(--line)"}"></span> ${esc(linhaNome(s.linha))}</small></td>
+      <td>${brl(c.v)}<small>${brl(c.c)}</small></td>
       <td class="${c.margem!=null&&c.margem<0?"neg":""}">${pc(c.margem)}</td>
-      <td>${c.hc||c.hu?`${nf0.format(c.hu)} <span class="dim">/ ${nf0.format(c.hc)}h</span>`:"—"}</td>
-      <td>${dt(s.fim)}${s.renovaAuto?` <span class="dim">(auto)</span>`:""}</td>
-      <td>${s.mesReajuste?`${MESES_ABR[+s.mesReajuste-1]}${s.indice?` · ${esc(s.indice)}`:""}`:"—"}</td>
-      <td style="text-align:left">${SRV_ATIVO(s.status)?fpill(c.k):""}${c.motivos.length?`<div class="dim" style="font-size:12px">${esc(c.motivos.join(" · "))}</div>`:""}</td>
+      <td>${c.hc||c.hu?`${nf0.format(c.hu)}h<small>${nf0.format(c.hc)}h</small>`:"—"}</td>
+      <td>${dt(s.fim)}${s.renovaAuto?`<small>renova sozinho</small>`:""}</td>
+      <td>${s.mesReajuste?`${MESES_ABR[+s.mesReajuste-1]}${s.indice?`<small>${esc(s.indice)}</small>`:""}`:"—"}</td>
+      <td class="tx"><span class="mot">${SRV_ATIVO(s.status)?fpill(c.k):""}${c.motivos.length?`<small>${esc(c.motivos.join(" · "))}</small>`:""}</span></td>
       <td>${readOnly()||!LIVE.db?"":`<button class="linkbtn" data-se="${s.id}">editar</button> <button class="linkbtn danger" data-sd="${s.id}">excluir</button>`}</td></tr>`).join("");
   const proxRen = at.filter(x=>x.c.venceLogo||x.c.vencido).sort((a,b)=>a.c.diasFim-b.c.diasFim);
   const proxReaj = at.filter(x=>x.c.reajLogo).sort((a,b)=>a.c.mesesReaj-b.c.mesesReaj);
-  return head_ + `${liveBanner()}
+  return `<div class="uma">` + head_ + `${liveBanner()}
   <section class="grid g4">
-    ${kpi("Receita recorrente mensal", brl(mrr), `${at.length} contrato${at.length===1?"":"s"} ativo${at.length===1?"":"s"} · ${brlK(mrr*12)} por ano`)}
+    ${kpi("Receita recorrente mensal", brl(mrr), `${at.length} contrato${at.length===1?"":"s"} ativo${at.length===1?"":"s"} · ${brlK(mrr*12)}/ano`)}
     ${kpi("Margem da carteira", pc(mg), mrr?`custo mensal ${brl(custo)} · meta ${pc(P.mc,0)}`:"sem contratos ativos")}
     ${kpi("Maior cliente", topCli?pc(mrr?topCli[1]/mrr:0,0):"—", topCli?`${esc(topCli[0])} · ${brl(topCli[1])}/mês`:"concentração da receita recorrente")}
-    ${kpi("Alertas", `${alertas.length}`, `${proxRen.length} renovação(ões) em 90 dias · ${proxReaj.length} reajuste(s) em 3 meses`)}
+    ${kpi("Alertas", `${alertas.length}`, `${proxRen.length} ${proxRen.length===1?"renovação":"renovações"} · ${proxReaj.length} reajuste${proxReaj.length===1?"":"s"} por vir`)}
   </section>
-  ${cob.length?`<section class="panel"><h2>Orçamento garantido em contrato <small>${MF[mRef]} ${ANO} · receita orçada da linha × contratos ativos</small></h2><div class="tw"><table><thead><tr><th>Linha de receita</th><th>Orçado no mês</th><th>Contratado (recorrente)</th><th>Cobertura</th><th>Falta vender</th></tr></thead><tbody>
-    ${cob.map(x=>`<tr><td><span class="dot" style="background:${x.ch.cor}"></span> ${esc(x.ch.nome)}</td><td>${brl(x.orc)}</td><td>${brl(x.contr)}</td><td>${x.orc?pc(x.contr/x.orc,0):"—"}</td><td class="${x.orc>x.contr?"neg":""}">${x.orc>x.contr?brl(x.orc-x.contr):"—"}</td></tr>`).join("")}
-  </tbody></table></div><p class="src">Para a linha de projetos, a cobertura vem da carteira em Projetos; aqui contam só os contratos recorrentes.</p></section>`:""}
   <div id="srvFormBox"></div>
-  <section class="panel"><h2>Contratos</h2>
-    <div class="actions">${[["ativos","Ativos"],["alertas","Com alerta"],["proposta","Propostas"],["encerrado","Encerrados"],["todos","Todos"]].map(([k,t])=>`<button class="btn sm" data-sf="${k}" aria-pressed="${f===k}">${t}</button>`).join("")}<span id="liveStatus" class="status" role="status"></span></div>
-    ${vis.length?`<div class="tw"><table><thead><tr><th>Serviço / cliente</th><th style="text-align:left">Linha</th><th style="text-align:left">Status</th><th>Valor mensal</th><th>Custo mensal</th><th>Margem</th><th>Horas (mês)</th><th>Vigência até</th><th>Reajuste</th><th style="text-align:left">Farol</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+  <section class="panel lista"><div class="topo"><h2>Contratos</h2>
+    <div class="actions">${[["ativos","Ativos"],["alertas","Com alerta"],["proposta","Propostas"],["encerrado","Encerrados"],["todos","Todos"]].map(([k,t])=>`<button class="btn sm" data-sf="${k}" aria-pressed="${f===k}">${t}</button>`).join("")}<span id="liveStatus" class="status" role="status"></span></div></div>
+    ${vis.length?`<div class="tw"><table><thead><tr><th>Serviço<small>cliente · responsável</small></th><th class="tx">Status<small>linha de receita</small></th><th>Valor/mês<small>custo/mês</small></th><th>Margem</th><th>Horas/mês<small>contratadas</small></th><th>Vigência até</th><th>Reajuste<small>índice</small></th><th class="tx">Farol e motivo</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
       :`<div class="empty">${L.length?"Nenhum contrato neste filtro.":"Nenhum contrato cadastrado. Use “Novo contrato” para montar a carteira recorrente."}</div>`}
   </section>
-  ${proxRen.length||proxReaj.length?`<section class="grid g2">
-    <div class="panel"><h2>Renovações <small>próximos 90 dias</small></h2>${proxRen.length?`<ul class="prio">${proxRen.map(x=>`<li><b>${esc(x.s.cliente||"—")} · ${brl(x.c.v)}/mês</b><span>${x.c.vencido?"vigência vencida em "+dt(x.s.fim)+": renovar ou encerrar":(x.s.renovaAuto?"renova automaticamente em ":"vence em ")+dt(x.s.fim)+` (${x.c.diasFim} dias)`}</span></li>`).join("")}</ul>`:`<div class="empty">Nenhuma.</div>`}</div>
-    <div class="panel"><h2>Reajustes <small>próximos 3 meses</small></h2>${proxReaj.length?`<ul class="prio">${proxReaj.map(x=>`<li><b>${esc(x.s.cliente||"—")} · ${brl(x.c.v)}/mês</b><span>${x.c.mesesReaj===0?"neste mês":"em "+MESES_ABR[+x.s.mesReajuste-1]}${x.s.indice?` · índice ${esc(x.s.indice)}`:""}</span></li>`).join("")}</ul>`:`<div class="empty">Nenhum.</div>`}</div>
-  </section>`:""}
-  <p class="src">Custo mensal = time alocado neste mês + outros custos do contrato. Para o DRE valem os lançamentos do realizado, feitos dentro do serviço ou em Realização. Horas do mês: informe as consumidas no último mês fechado.</p>`;
+  <section class="grid baixo">
+    ${cob.length?`<div class="panel"><h2>Meta garantida em contrato <small>${MF[mRef]} ${ANO}</small></h2><div class="tw"><table><thead><tr><th>Linha de receita</th><th>Meta</th><th>Contratado</th><th>Cobertura</th><th>A vender</th></tr></thead><tbody>
+      ${cob.map(x=>`<tr><td><span class="dot" style="background:${x.ch.cor}"></span> ${esc(x.ch.nome)}</td><td>${brl(x.orc)}</td><td>${brl(x.contr)}</td><td>${x.orc?pc(x.contr/x.orc,0):"—"}</td><td class="${x.orc>x.contr?"neg":""}">${x.orc>x.contr?brl(x.orc-x.contr):"—"}</td></tr>`).join("")}
+      </tbody></table></div></div>`:""}
+    <div class="panel"><h2>Renovações <small>vencem em até 90 dias</small></h2>${proxRen.length?`<ul class="lin">${proxRen.map(x=>`<li><b>${esc(x.s.cliente||"—")}</b> ${brl(x.c.v)}/mês<small class="${x.c.vencido?"neg":""}">${x.c.vencido?"vencida em "+dt(x.s.fim)+": renovar ou encerrar":(x.s.renovaAuto?"automática ":"")+dt(x.s.fim)+` (${x.c.diasFim} d)`}</small></li>`).join("")}</ul>`:`<p class="src">Nenhuma.</p>`}</div>
+    <div class="panel"><h2>Reajustes <small>próximos 3 meses</small></h2>${proxReaj.length?`<ul class="lin">${proxReaj.map(x=>`<li><b>${esc(x.s.cliente||"—")}</b> ${brl(x.c.v)}/mês<small>${x.c.mesesReaj===0?"neste mês":"em "+MESES_ABR[+x.s.mesReajuste-1]}${x.s.indice?` · ${esc(x.s.indice)}`:""}</small></li>`).join("")}</ul>`:`<p class="src">Nenhum.</p>`}</div>
+  </section>
+  <p class="src">Custo mensal = time alocado neste mês + outros custos do contrato. Para o DRE valem os lançamentos do realizado, feitos dentro do serviço ou em Realização. Horas do mês: informe as consumidas no último mês fechado. Meta garantida: só contratos recorrentes; a linha de projetos é coberta pela carteira em Projetos.</p></div>`;
 };
 function srvForm(s){
   s = s || {status:"ativo", linha:(CANAIS.find(c=>/recorr|servi/i.test(c.nome))||CANAIS[0]||{}).id, renovaAuto:true};

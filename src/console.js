@@ -1,6 +1,6 @@
 <div class="app">
   <nav class="rail" aria-label="Seções">
-    <div class="brand"><b>Administração</b><span>Gestão Tecnológica</span></div>
+    <div class="brand"><a class="casa" href="./" aria-label="Gestão Tecnológica, página inicial">__LOGO_SVG__</a><b>Administração</b><span>Consultoria</span><a class="troca" href="entrar/"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 5h11M10 2l3 3-3 3M14 11H3M6 8l-3 3 3 3"/></svg>Empresas</a></div>
     <div class="navgrp nav"><h6>Carteira</h6>
       <a href="#clientes">Clientes</a>
       <a href="#novo">Novo cliente</a>
@@ -8,6 +8,9 @@
     <div class="navgrp nav"><h6>Padrões</h6>
       <a href="#modelos">Modelos de estrutura</a>
       <a href="#metodo">Método e rotina</a>
+    </div>
+    <div class="navgrp nav"><h6>Segurança</h6>
+      <a href="#copias">Cópias de segurança</a>
     </div>
     <div class="foot">Só administradores abrem este console. Os dados de cada cliente ficam no espaço dele; aqui ficam o cadastro, o status e as estruturas.</div>
   </nav>
@@ -22,7 +25,9 @@ function gerarCodigo(obj){ return "GN1:"+btoa(unescape(encodeURIComponent(JSON.s
 const ST = {onboarding:["Implantação","ate"], ativo:["Ativo","fav"], pausado:["Pausado","med"], encerrado:["Encerrado","cri"]};
 const L = {db:null, me:null, clientes:null, modelos:{}, err:null, sel:null, edit:null};
 let lastWrite=0;
-function setStatus(m,err){ const e=document.getElementById("liveStatus"); if(e){ e.textContent=m; e.className="status"+(err?" err":""); } }
+let _st=null;
+function setStatus(m,err){ _st=m?{m,err,t:Date.now()}:null; pintaStatus(); }
+function pintaStatus(){ if (!_st || Date.now()-_st.t>12000) return; const {m,err}=_st, e=document.getElementById("liveStatus"); if(e){ e.textContent=m; e.className="status"+(err?" err":""); } }
 async function write(fn,ok){ try{ lastWrite=Date.now(); await fn(); setStatus(ok); }catch(e){ setStatus(e&&e.code==="not_granted"?"Só administradores alteram este console.":"Não foi possível salvar ("+(e&&e.code||"erro")+").", true); } }
 const copiar = async (txt, ok) => { try{ await navigator.clipboard.writeText(txt); setStatus(ok); }catch(e){ const t=document.getElementById("copyBox"); if(t){ t.hidden=false; t.value=txt; t.select(); setStatus("Selecione e copie o texto destacado."); } } };
 const todosModelos = () => [...Object.entries(MODELOS).map(([k,m])=>({id:k, nome:m.nome, base:true})), ...Object.entries(L.modelos).map(([id,m])=>({id, nome:m.nome, est:m.estrutura}))];
@@ -35,7 +40,7 @@ function estruturaDoModelo(id, canais, ficha){ const m=L.modelos[id]; if (m) ret
   db.collection("clientes").onSnapshot(s=>{ clearTimeout(t); L.err=null; L.clientes=s.docs.map(d=>({id:d.id,...d.data()})); soft(); }, e=>{ clearTimeout(t); L.err=e.code; render(); });
   db.collection("modelos").onSnapshot(s=>{ L.modelos=Object.fromEntries(s.docs.map(d=>[d.id,d.data()])); soft(); });
 })();
-function soft(){ const ae=document.activeElement; if (Date.now()-lastWrite>1500 && ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName) && ae.closest("#main")) return; const y=scrollY; render(); scrollTo(0,y); }
+function soft(){ const ae=document.activeElement; if (Date.now()-lastWrite>1500 && ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName) && ae.closest("#main")) return; const y=scrollY; render(); scrollTo(0,y); const e=document.getElementById("liveStatus"); if (e && !e.textContent) pintaStatus(); }
 const banner = () => L.err==="nodb" ? `<p class="status err">Não foi possível conectar. Verifique o login e recarregue.</p>` : L.err==="timeout" ? `<p class="status err">A base não respondeu. Recarregue a página.</p>` : L.err ? `<p class="status err">Sem acesso ao console (${esc(L.err)}). Só administradores do link abrem esta área.</p>` : "";
 
 /* ---------- editor de estrutura (reutilizado por cliente e modelo) ---------- */
@@ -99,7 +104,7 @@ function detalheCliente(c){
     <p class="note">Edite aqui antes de criar o espaço. Depois que o cliente estiver usando, ajuste na Administração do espaço dele (o código continua valendo como cópia de segurança).</p>
     ${editorEstrutura(est,"d")}</section>`;
 }
-const pedido = c => `Crie o espaço da empresa ${c.nome}${c.segmento?` (${c.segmento})`:""} na plataforma Gestão Tecnológica, a partir do modelo em branco, com o título "Gestão Tecnológica ${c.nome}".`;
+const pedido = c => `Crie o espaço da empresa ${c.nome}${c.segmento?` (${c.segmento})`:""} na Gestão Tecnológica, a partir do modelo em branco, com o título "Gestão Tecnológica ${c.nome}".`;
 function bindClientes(){
   const m=document.getElementById("main"), $=id=>document.getElementById(id);
   m.querySelectorAll("[data-st]").forEach(s=>s.onchange=()=>write(()=>L.db.doc("clientes/"+s.dataset.st).update({status:s.value, atualizadoEm:Date.now()}),"Status salvo."));
@@ -124,7 +129,7 @@ V.novo = () => head("Novo cliente", "Cadastre a empresa e monte a estrutura de c
     <li><b>Ajuste a estrutura</b><span>Em Clientes → Detalhes: renomeie contas, informe os códigos do plano de contas do sistema financeiro e os canais.</span></li>
     <li><b>Crie o espaço</b><span>Em Clientes → Detalhes, botão “Criar espaço da empresa”: a empresa nasce com a estrutura montada e o link fica registrado.</span></li>
     <li><b>Convide a equipe</b><span>No mesmo painel: e-mail e papel de cada pessoa (Administrador, Gestor, Financeiro ou Leitor). O acesso é liberado no primeiro login.</span></li>
-    <li><b>Primeiro fechamento</b><span>Em Realização, envie o CSV do Conta Azul com “todos os meses” para carregar o histórico; depois monte o orçamento em Planejamento.</span></li></ol></section>`;
+    <li><b>Primeiro fechamento</b><span>Em Realização, envie o CSV do Conta Azul com “todos os meses” para carregar o histórico; depois monte a meta em Planejamento.</span></li></ol></section>`;
 function bindNovo(){
   const $=id=>document.getElementById(id);
   $("nForm").onsubmit=async e=>{ e.preventDefault(); const nome=$("nNome").value.trim(); if(!nome) return;
@@ -156,12 +161,13 @@ const ESP={};
 const linkDe = c => c.link || (c.slug ? location.origin+location.pathname.replace(/admin(\.html)?$/,"")+"?empresa="+c.slug : "");
 function espacoHTML(c){
   if (!window.GNS) return "";
-  if (!c.empresa_id) return `<div class="panel" style="background:var(--sunk)"><h3 style="margin:0;font-size:15px">Espaço da empresa</h3><p class="note">Cria a empresa na plataforma com a estrutura abaixo, regras padrão da IA e o link de acesso.</p><div class="actions"><button class="btn pri" id="dCriar">Criar espaço da empresa</button></div></div>`;
+  if (!c.empresa_id) return `<div class="panel" style="background:var(--sunk)"><h3 style="margin:0;font-size:15px">Espaço da empresa</h3><p class="note">Cria a empresa na plataforma com a estrutura abaixo, as contas e o link de acesso.</p><div class="actions"><button class="btn pri" id="dCriar">Criar espaço da empresa</button></div></div>`;
   const e=ESP[c.empresa_id];
   return `<div class="panel" style="background:var(--sunk)"><h3 style="margin:0;font-size:15px">Espaço e acessos</h3>
     <p class="note">Link: <a href="${esc(linkDe(c))}" target="_blank" rel="noopener">${esc(linkDe(c))}</a></p>
-    ${!e?`<p class="note">Carregando acessos…</p>`:`<div class="tw"><table><tbody>${e.membros.map(m=>`<tr class="${m.ativo?"":"off"}"><td>${esc(m.nome||m.email)}<div class="dim" style="font-size:12px">${esc(m.email||"")}</div></td><td style="text-align:left">${esc(GNS.PAPEIS[m.papel]||m.papel)}${m.ativo?"":" · bloqueado"}</td></tr>`).join("")}${e.convites.map(v=>`<tr><td>${esc(v.email)} <span class="chip">convite pendente</span></td><td style="text-align:left">${esc(GNS.PAPEIS[v.papel])}</td></tr>`).join("")||""}</tbody></table></div>`}
-    <form class="actions" id="dConv" autocomplete="off"><input class="inl" type="email" id="dConvMail" required placeholder="e-mail" style="width:220px"><select class="inl" id="dConvPapel">${Object.entries(GNS.PAPEIS).map(([k,t])=>`<option value="${k}" ${k==="admin_empresa"?"selected":""}>${t}</option>`).join("")}</select><button class="btn" type="submit">Convidar</button></form></div>`;
+    ${!e?`<p class="note">Carregando acessos…</p>`:`<div class="tw"><table><tbody>${e.membros.map(m=>`<tr class="${m.ativo?"":"off"}"><td>${esc(m.nome||m.email)}<div class="dim" style="font-size:12px">${esc(m.email||"")}</div></td><td style="text-align:left">${esc(GNS.PAPEIS[m.papel]||m.papel)}${m.ativo?"":" · bloqueado"}</td></tr>`).join("")}${e.convites.map(v=>`<tr><td>${esc(v.email)} <span class="chip">convite pendente</span></td><td style="text-align:left">${esc(GNS.PAPEIS[v.papel])}</td><td><button class="btn sm" type="button" data-dcopia="${esc(v.email)}">Copiar mensagem</button></td></tr>`).join("")||""}</tbody></table></div>`}
+    <form class="actions" id="dConv" autocomplete="off"><input class="inl" type="email" id="dConvMail" required placeholder="e-mail" style="width:220px"><select class="inl" id="dConvPapel">${Object.entries(GNS.PAPEIS).map(([k,t])=>`<option value="${k}" ${k==="admin_empresa"?"selected":""}>${t}</option>`).join("")}</select><button class="btn" type="submit">Convidar</button></form>
+    <p class="note">O convite libera o acesso, mas não envia e-mail sozinho. Copie a mensagem e mande para a pessoa: ela explica como criar a senha.</p></div>`;
 }
 const slugEmp = s => String(s).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,36) || "empresa";
 async function carregarEspaco(c){ const [{data:ms},{data:cs}]=await Promise.all([GNS.sb.rpc("membros_da_empresa",{emp:c.empresa_id}), GNS.sb.from("convites").select("*").eq("empresa_id",c.empresa_id)]); ESP[c.empresa_id]={membros:ms||[],convites:cs||[]}; soft(); }
@@ -180,31 +186,33 @@ function bindEspaco(c, up){
     }catch(err){ setStatus("Não foi possível criar ("+(err.message||err)+").", true); b.disabled=false; }
   };
   if (c.empresa_id && !ESP[c.empresa_id]) carregarEspaco(c);
+  document.querySelectorAll("[data-dcopia]").forEach(b=>b.onclick=()=>copiar(GNS.textoConvite(c.nome,b.dataset.dcopia,c.slug),"Mensagem copiada. Cole no WhatsApp ou no e-mail da pessoa."));
   if ($("dConv")) $("dConv").onsubmit=async e=>{ e.preventDefault(); const email=$("dConvMail").value.trim().toLowerCase(); if(!email) return;
     const {error}=await GNS.sb.from("convites").upsert({empresa_id:c.empresa_id,email,papel:$("dConvPapel").value},{onConflict:"empresa_id,email"});
-    setStatus(error?"Não foi possível convidar ("+error.message+").":`Convite registrado para ${email}. Envie o link do espaço para a pessoa entrar.`, !!error); delete ESP[c.empresa_id]; carregarEspaco(c); };
+    setStatus(error?"Não foi possível convidar ("+error.message+").":`Acesso liberado para ${email}. Agora use “Copiar mensagem” e envie para a pessoa.`, !!error); delete ESP[c.empresa_id]; carregarEspaco(c); };
 }
 V.metodo = () => head("Método e rotina", "O que a plataforma aplica em cada cliente: a mesma rotina simples de gestão, do arquivo do mês à decisão.") +
   `<section class="panel"><ol class="prio">
     <li><b>Estrutura</b><span>Centros de custo com papel no DRE (receita, imposto, custo dos serviços, despesa operacional, financeira), contas com o código do sistema financeiro e linhas de receita.</span></li>
-    <li><b>Orçamento anual</b><span>Projeção pelo histórico (média da janela, sazonal, % da receita), calibrada conta a conta e aprovada pelo administrador.</span></li>
-    <li><b>Fechamento mensal (até o 5º dia útil)</b><span>Arquivos do mês em Realização: notas fiscais de serviço, Conta Azul e comprovantes. A IA classifica, a equipe confere e grava.</span></li>
-    <li><b>Orçado × realizado e farol</b><span>Desvios por centro de custo e conta, no mês e no acumulado; crítico vira ação.</span></li>
-    <li><b>Painel de gestão</b><span>Conclusão do mês, placar de saúde, prioridades e orçado × realizado por centro de custo. Base da reunião mensal de gestão.</span></li>
+    <li><b>Meta anual</b><span>Projeção pelo histórico (média da janela, sazonal, % da receita), calibrada conta a conta e aprovada pelo administrador.</span></li>
+    <li><b>Fechamento mensal (até o 5º dia útil)</b><span>Arquivos do mês em Realização: notas fiscais de serviço, Conta Azul e extratos. O que é reconhecido entra sozinho; a equipe confere o resto.</span></li>
+    <li><b>Meta × realizado e farol</b><span>Desvios por centro de custo e conta, no mês e no acumulado; crítico vira ação.</span></li>
+    <li><b>Painel de Gestão</b><span>Conclusão do mês, placar de saúde, prioridades e meta × realizado por centro de custo. Base da reunião mensal de gestão.</span></li>
     <li><b>Governança</b><span>Pendências e plano de ação com dono, prazo e ganho estimado, revistos a cada reunião.</span></li></ol></section>
   <section class="panel"><h2>Indicadores do placar</h2><div class="tw"><table><tbody>
-    <tr><td>Margem de contribuição</td><td class="wrap">(receita − impostos − CMV) ÷ receita. Meta definida por empresa.</td></tr>
+    <tr><td>Margem de contribuição</td><td class="wrap">(receita − impostos − CMV) ÷ receita. A meta vem do Planejamento.</td></tr>
     <tr><td>Ponto de equilíbrio</td><td class="wrap">(despesas fixas + financeiras) ÷ margem de contribuição.</td></tr>
     <tr><td>Margem de segurança</td><td class="wrap">(receita − ponto de equilíbrio) ÷ receita. Abaixo de 10% é zona de risco.</td></tr>
-    <tr><td>Peso financeiro</td><td class="wrap">Juros e parcelas ÷ receita. Acima de 8% pede renegociação.</td></tr>
-    <tr><td>Dependência de canal</td><td class="wrap">Participação do maior canal. Acima de 60% é risco de concentração.</td></tr>
+    <tr><td>Peso financeiro</td><td class="wrap">Juros e parcelas ÷ receita. A meta vem do Planejamento.</td></tr>
   </tbody></table></div></section>`;
-const ROUTES=["clientes","novo","modelos","metodo"];
+/*__COPIAS__*/
+const ROUTES=["clientes","novo","modelos","metodo","copias"];
 function render(){
   const r=ROUTES.includes(location.hash.slice(1))?location.hash.slice(1):"clientes";
   document.querySelectorAll(".nav a").forEach(a=>{ if(a.getAttribute("href")==="#"+r) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
   document.getElementById("main").innerHTML=`<div class="view" style="display:flex;flex-direction:column;gap:18px">${V[r]()}</div>`;
   if(L.db){ if(r==="clientes") bindClientes(); if(r==="novo") bindNovo(); if(r==="modelos") bindModelos(); }
+  if(r==="copias"&&window.GNS&&L.db) bindCopias();
 }
 addEventListener("hashchange",()=>{ render(); scrollTo(0,0); });
 render();

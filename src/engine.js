@@ -5,7 +5,7 @@ const CORES = ["var(--c1)","var(--c2)","var(--c3)","var(--c4)","var(--c5)"];
 let CFG = null;                 // {empresa, estrutura, regras, mapCA, fichas}
 let B = {contas:[], ca:{}, cost:{}};
 let GRUPOS = [], GN = {}, G2DRE = {}, CONTA = {}, DERIVED = new Set(), LANC_CONTAS = [], ROW2CONTA = {}, CANAIS = [], ANO_HIST = new Date().getFullYear(), FICHA = null;
-let COMPRAS = {id:"compras", g:"", n:"Compras de mercadoria (insumos, bebidas, embalagens)"};
+let COMPRAS = {id:"compras", g:"", n:"Compras de materiais e licenças"};
 let CATS = [];
 function applyConfig(){
   const E = CFG.estrutura || {grupos:[],contas:[]};
@@ -17,7 +17,7 @@ function applyConfig(){
   FICHA = E.cmvFicha && E.cmvFicha.ativo ? E.cmvFicha : null;
   DERIVED = new Set(FICHA ? [...CANAIS.map(c=>c.cmv).filter(Boolean), FICHA.estoque].filter(Boolean) : []);
   const cmvG = E.grupos.find(g=>g.papel==="cmv");
-  COMPRAS = {id:"compras", g: cmvG ? cmvG.id : "", n:"Compras de mercadoria (insumos, bebidas, embalagens)"};
+  COMPRAS = {id:"compras", g: cmvG ? cmvG.id : "", n:"Compras de materiais e licenças"};
   LANC_CONTAS = [...B.contas.filter(c=>!DERIVED.has(c.id)), ...(FICHA ? [COMPRAS] : [])];
   ROW2CONTA = Object.fromEntries(B.contas.filter(c=>c.row).map(c=>[c.row, FICHA && c.id===FICHA.estoque ? "compras" : c.id]));
   ANO_HIST = +(CFG.empresa && CFG.empresa.anoInicial) || new Date().getFullYear();
@@ -31,7 +31,7 @@ const ymKey = (ano,m) => ano+"-"+pad2(m);
 const r2 = v => Math.round((+v||0)*100)/100;
 const zeros = () => Array(12).fill(0);
 const METODOS = [["media","Média da janela"],["sazonal","Mesmo mês do ano anterior"],["ultimo","Último mês realizado"],["pct","% da receita"],["fixo","Valor fixo mensal"],["contratos","Contratos: receita líquida (automático)"],["equipe","Equipe (automático)"],["zero","Zerado"]];
-/* Equipe → Planejamento: todo o time entra no orçamento pela conta de cada pessoa (custo integral).
+/* Equipe → Planejamento: todo o time entra na meta pela conta de cada pessoa (custo integral).
    Cada pessoa tem um período total e períodos em projeto; com "expurgar" ligado, sai do orçamento só o custo pago pelas bolsas dos projetos. */
 const EQ_FIXAS = ["Despesa fixa","A2 · Equipe"];
 const eqYm = d => d ? (+d.slice(0,4))*12 + (+d.slice(5,7)-1) : null;
@@ -139,7 +139,7 @@ function realYear(ano){
   return (_realCache[key] = {R, imp, closed, parcial, compras: acc.compras||Array(12).fill(null)});
 }
 
-/* Orçado: orçamento importado da planilha (se houver) ou projeção pelo histórico; depois método por conta, ajuste % e valores manuais */
+/* Meta: orçamento importado da planilha (se houver) ou projeção pelo histórico; depois método por conta, ajuste % e valores manuais */
 function planCfg(ano){ return (LIVE.planos && LIVE.planos[ano]) || {}; }
 function contaCfg(ano,id){ return (LIVE.planContas[ano] && LIVE.planContas[ano][id]) || {}; }
 function baseWindow(ano, n){
@@ -148,13 +148,13 @@ function baseWindow(ano, n){
   return pts.reverse();
 }
 const _planCache = {};
-function planYear(ano){
+function planCalc(ano){
   const key = ano+"|"+(LIVE.planVer||0)+"|"+(LIVE.lancVer||0)+"|"+(LIVE.cfgVer||0)+"|"+(LIVE.eqVer||0)+"|"+(LIVE.ctVer||0)+"|"+eqExpurga();
   if (_planCache[key]) return _planCache[key];
   const P=planCfg(ano), n=+P.janela||6, W=baseWindow(ano,n);
   const orcBase = LIVE.hist[ano] && LIVE.hist[ano].orc;
   const g = Object.fromEntries(CANAIS.map(c=>[c.receita, (+((P.cresc||{})[c.id] ?? (c.id==="ifood"?P.cresc_ifood:c.id==="anota"?P.cresc_anota:0))||0)/100]));
-  const gGeral = (+P.cresc_geral||0)/100;
+  const gGeral = (+P.cresc_geral||0)/100, tv = P.aprovada ? +P.travado||0 : 0;
   const out={}, meta={};
   const avg = id => W.length ? W.reduce((s,p)=>s+p.R[id][p.i],0)/W.length : 0;
   const last = id => W.length ? W[W.length-1].R[id][W[W.length-1].i] : 0;
@@ -185,6 +185,7 @@ function planYear(ano){
     const aj=(+cfg.ajuste||0)/100; if (aj) v=v.map(x=>x*(1+aj));
     const ov=cfg.ov||{}; v=v.map((x,i)=>ov[i]!=null&&ov[i]!=="" ? +ov[i] : x);
     if (met==="contratos" && CTB[id]) benIn[id]=CTB[id].map((x,i)=>ov[i]!=null&&ov[i]!=="" ? 0 : x*(1+aj));
+    if (tv) v=v.map((x,i)=>i<tv?((P.aprovada[id]||[])[i]||0):x);   // meses de trimestres já revisados não mudam
     out[id]=v.map(r2); meta[id]=Object.assign(meta[id]||{}, {met, man:Object.keys(ov).length, aj:cfg.ajuste||0});
   }
   return (_planCache[key] = {P:out, meta, W, orcBase:!!orcBase});

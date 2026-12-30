@@ -1,4 +1,4 @@
-/* ================= Fluxo de caixa: recebimentos por projeto e serviço (recebidos e a receber) e a visão de caixa do Painel de gestão =================
+/* ================= Fluxo de caixa: recebimentos por projeto e serviço (recebidos e a receber) e a visão de caixa do Painel de Gestão =================
    Fica em doc.recebimentos = [{id, data, valor, status:"recebido"|"previsto", desc, previsao, valorPrev}].
    previsao/valorPrev guardam o combinado original depois que o valor é recebido, para comparar previsto × recebido.
    A soma de recebidos + a receber nunca passa do valor total do contrato. Não gera lançamento no DRE: são duas visões separadas. */
@@ -22,8 +22,11 @@ function fxSeries(L, ano){
   return o;
 }
 
+/* uma tela só, com duas abas: recebimentos dos contratos (#fluxo) e entradas, saídas e saldo (#caixa) */
+const fxTopo = (aba,ctl) => head("Fluxo de caixa", aba==="fluxo"?"O que já entrou e o que está previsto de cada projeto e serviço.":"Quanto entrou, quanto saiu e quanto ficou no caixa da empresa.", ctl) +
+  (permitido("fluxo")&&permitido("caixa")?`<nav class="seg baltabs" aria-label="Fluxo de caixa">${[["fluxo","Recebimentos dos contratos"],["caixa","Entradas, saídas e saldo"]].map(([r,n])=>`<a href="#${r}" ${aba===r?'aria-current="page"':""}>${n}</a>`).join("")}</nav>`:"");
 V.fluxo = () => {
-  const topo = head(`Fluxo de caixa ${ANO}`, "Recebimentos de cada projeto e serviço: o que já entrou e o que está previsto, mês a mês.", `<div class="ctl">${anoSel()}</div>`);
+  const topo = fxTopo("fluxo", `<div class="ctl">${anoSel()}</div>`);
   if (LIVE.projetos==null || LIVE.servicos==null) return topo + `${liveBanner()}<div class="empty">Carregando contratos…</div>`;
   const ro=readOnly()||!LIVE.db;
   const I=fxItens().map(x=>({...x, fx:fxCalc(x.col,x.d), s:fxSeries(fxLista(x.d),ANO)})).sort((a,b)=>(b.fx.total-b.fx.rec)-(a.fx.total-a.fx.rec));
@@ -31,7 +34,7 @@ V.fluxo = () => {
   const atr=I.flatMap(x=>x.fx.atras.map(r=>({x,r}))), livre=t(x=>Math.max(0,x.fx.livre));
   const kpi=(lab,val,sub)=>`<div class="panel kpi"><span class="lab">${lab}</span><span class="val">${val}</span><span class="sub">${sub}</span></div>`;
   const nome=x=>`<button class="linkbtn" data-fx="${x.id}"><b>${esc(x.nome||"—")}</b></button><div class="dim" style="font-size:12px">${esc(x.cliente||"")}</div>`;
-  const barra=c=>{ const w=v=>c.total?Math.min(100,100*v/c.total).toFixed(1):0; return `<div class="fxbar" title="Recebido ${brl(c.rec)} · a receber ${brl(c.prev)} · sem previsão ${brl(Math.max(0,c.livre))}"><i style="width:${w(c.rec)}%;background:var(--good)"></i><i style="width:${w(c.prev)}%;background:var(--accent);opacity:.4"></i></div>`; };
+  const barra=c=>{ const w=v=>c.total?Math.min(100,100*v/c.total).toFixed(1):0; return `<div class="fxbar" title="Recebido ${brl(c.rec)} · a receber ${brl(c.prev)} · sem previsão ${brl(Math.max(0,c.livre))}"><i style="width:${w(c.rec)}%;background:var(--accent)"></i><i style="width:${w(c.prev)}%;background:var(--accent);opacity:.4"></i></div>`; };
   const sel=I.find(x=>x.id===ui8.sel);
   return topo + `${liveBanner()}<div class="actions"><span id="liveStatus" class="status" role="status"></span></div>
   <section class="grid g4">
@@ -45,13 +48,13 @@ V.fluxo = () => {
     ${I.length?`<div class="tw"><table><thead><tr><th>Projeto / serviço</th><th>Valor do contrato</th><th>Recebido</th><th>A receber</th><th>Sem previsão</th><th style="text-align:left;min-width:120px">Situação</th></tr></thead><tbody>
       ${I.map(x=>`<tr ${x.id===ui8.sel?`style="background:var(--accent-soft)"`:""}><td>${nome(x)}</td><td>${brlK(x.fx.total)}</td><td>${brlK(x.fx.rec)}</td><td>${brlK(x.fx.prev)}</td><td class="${x.fx.livre<-0.005?"neg":""}">${x.fx.livre<-0.005?`excede ${brlK(-x.fx.livre)}`:brlK(x.fx.livre)}</td><td>${barra(x.fx)}</td></tr>`).join("")}
       <tr class="tot"><td>Total</td><td>${brlK(t(x=>x.fx.total))}</td><td>${brlK(t(x=>x.fx.rec))}</td><td>${brlK(t(x=>x.fx.prev))}</td><td>${brlK(livre)}</td><td></td></tr></tbody></table></div>`:`<div class="empty">Nenhum projeto ou serviço contratado. Cadastre em Projetos ou Serviços.</div>`}
-    ${legend([["Recebido","var(--good)"],["A receber","color-mix(in srgb, var(--accent) 40%, transparent)"],["Sem previsão","var(--sunk)"]])}</section>
+    ${legend([["Recebido","var(--accent)"],["A receber","color-mix(in srgb, var(--accent) 40%, transparent)"],["Sem previsão","var(--sunk)"]])}</section>
   <section class="panel"><h2>Recebimentos mês a mês em ${ANO}</h2>
-    <div class="chart">${chart({labels:M,active:ANO===new Date().getFullYear()?new Date().getMonth():-1,bars:[{n:"Recebido",c:"var(--good)",v:rec},{n:"A receber",c:"var(--plan)",v:prev}]})}</div>${legend([["Recebido","var(--good)"],["A receber","var(--plan)"]])}
+    <div class="chart">${chart({labels:M,w:largo(),active:ANO===new Date().getFullYear()?new Date().getMonth():-1,bars:[{n:"Recebido",c:"var(--accent)",v:rec},{n:"A receber",c:"var(--plan)",v:prev}]})}</div>${legend([["Recebido","var(--accent)"],["A receber","var(--plan)"]])}
     <div class="tw"><table><thead><tr><th>Projeto / serviço</th>${M.map(m=>`<th>${m}</th>`).join("")}<th>${ANO}</th></tr></thead><tbody>
       ${I.filter(x=>sum(x.s.rec)+sum(x.s.prev)).map(x=>`<tr><td>${esc(x.nome||"—")}</td>${zeros().map((_,i)=>{ const r=x.s.rec[i], p=x.s.prev[i]; return `<td>${r||p?`${r?`<b class="pos">${brlK(r)}</b>`:""}${r&&p?"<br>":""}${p?brlK(p):""}`:`<span class="dim">—</span>`}</td>`; }).join("")}<td>${brlK(sum(x.s.rec)+sum(x.s.prev))}</td></tr>`).join("")||`<tr><td colspan="14" class="dim">Nenhum recebimento com data em ${ANO}.</td></tr>`}
       <tr class="tot"><td>Total</td>${rec.map((v,i)=>`<td>${brlK(v+prev[i])}</td>`).join("")}<td>${brlK(sum(rec)+sum(prev))}</td></tr></tbody></table></div>
-    <p class="src">Em verde, o que já foi recebido. O que venceu e não foi recebido aparece no mês atual. A comparação com as despesas está no fim do <a href="#relatorio">Painel de gestão</a>.</p></section>`;
+    <p class="src">Na tabela, em verde, o que já foi recebido. O que venceu e não foi recebido aparece no mês atual. A comparação com as despesas está no fim do <a href="#relatorio">Painel de Gestão</a>.</p></section>`;
 };
 function fxDetalhe(x, ro){
   const c=x.fx, h=today(), L=fxLista(x.d).slice().sort((a,b)=>String(a.data).localeCompare(String(b.data))), q=pfLiquida(x.f,x.valor,x.serv);
@@ -108,7 +111,7 @@ function bindFluxo(){
   main.querySelectorAll("[data-fxdel]").forEach(b=>b.onclick=()=>confirma2(b,"confirmar exclusão",()=>detSalvar(a.col,id,{recebimentos:fxLista(fxAchar(id).d).filter(z=>z.id!==b.dataset.fxdel)},"Recebimento excluído.")));
 }
 
-/* ---------- Visão de caixa (fim do Painel de gestão): mesmas despesas do planejado × realizado, com a receita do fluxo de caixa ---------- */
+/* ---------- Visão de caixa (fim do Painel de Gestão): mesmas despesas do meta × realizado, com a receita do fluxo de caixa ---------- */
 function caixaDados(ano){
   const {R, closed:cl}=(ui.realOrig||realYear)(ano), {P:Pl, meta}=planYear(ano), S=fxSeries(fxItens().flatMap(x=>fxLista(x.d)),ano);
   const gs=GRUPOS.filter(([g])=>grupoPapel(g)!=="receita").map(([g,n])=>({n, p:grpSum(Pl,g), r:grpSum(R,g)}));
@@ -132,25 +135,25 @@ function caixaPainel(){
   const falta=zeros().map((_,i)=>i).filter(i=>i<=mes && X.S.rec[i] && !X.temD[i]), okM=X.temD[mes], okA=!falta.length && X.temD.slice(0,mes+1).some(Boolean);
   const td=(v,ok=true)=>ok?`<td class="${v<0?"neg":""}">${brl(v)}</td>`:`<td class="dim">—</td>`;
   const lin=(n,p,r,rev,cls,oM=true,oA=true)=>{ const f=farol(rev?"RECEITA":"(-) x",r[mes],p[mes],rev), fa=farol(rev?"RECEITA":"(-) x",ytd(r),ytd(p),rev), no=`<td class="dim">—</td>`;
+    if (ui.acum) return `<tr class="${cls}"><td>${esc(n)}</td>${td(ytd(p))}${td(ytd(r),oA)}${oA?`<td class="${fa.k==="cri"||fa.k==="ate"?"neg":fa.k==="fav"?"pos":""}">${brl(fa.dv)}</td><td>${pill(fa)}</td>`:no+no}</tr>`;
     return `<tr class="${cls}"><td>${esc(n)}</td>${td(p[mes])}${td(r[mes],oM)}${oM?`<td class="${f.k==="cri"||f.k==="ate"?"neg":f.k==="fav"?"pos":""}">${brl(f.dv)}</td><td>${pill(f)}</td>`:no+no}${td(ytd(p))}${td(ytd(r),oA)}${oA?`<td>${pill(fa)}</td>`:no}</tr>`; };
   const algD=X.temD.slice(0,mes+1).some(Boolean), temBen=X.ben.some(v=>v>0.5), rP=X.S.plan.map((v,i)=>v-X.dP[i]), rR=X.S.rec.map((v,i)=>v-X.dR[i]);
   return topo+`<section class="grid g4">
-      ${kpi("Resultado orçamentário", tO, "lucro líquido do ano, pela receita dos contratos")}
+      ${kpi("Resultado do DRE", tO, "lucro líquido do ano, pela receita dos contratos")}
       ${kpi("Resultado de caixa", tC, `recebimentos ${brlK(sum(X.cx))} − despesas ${brlK(sum(X.dM))}`)}
-      ${kpi("Diferença", tC-tO, tC<tO?"entra no caixa menos do que o orçamento mostra":"entra no caixa mais do que o orçamento mostra")}
+      ${kpi("Diferença", tC-tO, tC<tO?"entra no caixa menos do que o resultado mostra":"entra no caixa mais do que o resultado mostra")}
       ${kpi("Ponto mais baixo do caixa", min, min<0?`acumulado em ${MF[iMin].toLowerCase()}: falta dinheiro para cobrir as despesas`:`acumulado em ${MF[iMin].toLowerCase()}, sem contar o saldo inicial`)}
     </section>
-    <div class="chart">${chart({labels:M,active:mes,bars:[{n:"Recebimentos",c:"var(--good)",v:X.cx},{n:"Despesas",c:"var(--warn)",v:X.dM}],lines:[{n:"Resultado orçamentário",c:"var(--muted)",v:X.orc,dash:true},{n:"Resultado de caixa",c:"var(--fg)",v:X.res}]})}</div>
-    ${legend([["Recebimentos (recebido + a receber)","var(--good)"],["Despesas","var(--warn)"],["Resultado de caixa","var(--fg)"],["Resultado orçamentário (tracejado)","var(--muted)"]])}
-    <h3>Planejado × realizado no caixa</h3>
-    <div class="tw"><table><thead><tr><th>Linha</th><th style="white-space:normal">Planejado ${M[mes]}</th><th style="white-space:normal">Realizado ${M[mes]}</th><th style="white-space:normal">Desvio</th><th style="white-space:normal">Farol</th><th style="white-space:normal">Planejado acum.</th><th style="white-space:normal">Realizado acum.</th><th style="white-space:normal">Farol acum.</th></tr></thead><tbody>
+    <div class="chart">${chart({labels:M,w:largo(),active:mes,bars:[{n:"Recebimentos",c:"var(--accent)",v:X.cx},{n:"Despesas",c:"var(--c3)",v:X.dM}],lines:[{n:"Resultado do DRE",c:"var(--muted)",v:X.orc,dash:true},{n:"Resultado de caixa",c:"var(--fg)",v:X.res}]})}</div>
+    ${legend([["Recebimentos (recebido + a receber)","var(--accent)"],["Despesas","var(--c3)"],["Resultado de caixa","var(--fg)"],["Resultado do DRE (tracejado)","var(--muted)"]])}
+    <h3>Meta × realizado no caixa</h3>
+    <div class="tw"><table><thead><tr><th>Linha</th><th style="white-space:normal">Meta ${perM()}</th><th style="white-space:normal">Realizado ${perM()}</th><th style="white-space:normal">Desvio</th><th style="white-space:normal">Farol</th>${ui.acum?"":`<th style="white-space:normal">Meta acum.</th><th style="white-space:normal">Realizado acum.</th><th style="white-space:normal">Farol acum.</th>`}</tr></thead><tbody>
       ${lin("Recebimentos dos contratos",X.S.plan,X.S.rec,true,"tot")}${X.gs.filter(g=>g.p.some(Boolean)||g.r.some(Boolean)).map(g=>lin("(-) "+g.n,g.p,g.r,false,"sub",okM,algD)).join("")}
-      ${temBen?`<tr class="sub"><td>(+) Pago por benefício, fora do caixa</td>${td(X.ben[mes])}<td class="dim">—</td><td class="dim">—</td><td class="dim">—</td>${td(ytd(X.ben))}<td class="dim">—</td><td class="dim">—</td></tr>`:""}
+      ${temBen?`<tr class="sub"><td>(+) Pago por benefício, fora do caixa</td>${td(ui.acum?ytd(X.ben):X.ben[mes])}<td class="dim">—</td><td class="dim">—</td><td class="dim">—</td>${ui.acum?"":`${td(ytd(X.ben))}<td class="dim">—</td><td class="dim">—</td>`}</tr>`:""}
       ${lin("Resultado de caixa",rP,rR,true,"tot",okM,okA)}</tbody></table></div>
     ${falta.length?`<p class="note neg">${falta.map(i=>MF[i]).join(", ")}: há recebimento, mas nenhuma despesa lançada. O resultado realizado aparece quando as despesas entrarem em <a href="#realizacao">Realização</a>.</p>`:""}
-    <h3>Orçamento e caixa, mês a mês</h3>
+    <h3>Resultado e caixa, mês a mês</h3>
     <div class="tw"><table><thead><tr><th>R$</th>${M.map(m=>`<th>${m}</th>`).join("")}<th>Ano</th></tr></thead><tbody>
-      ${[["Receita no orçamento",X.rbM],["Receita no caixa",X.cx],["Despesas no caixa",X.dM],["Resultado orçamentário",X.orc,1],["Resultado de caixa",X.res,1]].map(([n,v,b])=>`<tr class="${b?"tot":""}"><td>${n}</td>${v.map(x=>`<td class="${x<0?"neg":""}">${brlK(x)}</td>`).join("")}<td class="${sum(v)<0?"neg":""}">${brlK(sum(v))}</td></tr>`).join("")}
-      <tr><td>Caixa acumulado no ano</td>${X.ac.map(x=>`<td class="${x<0?"neg":""}">${brlK(x)}</td>`).join("")}<td></td></tr></tbody></table></div>
-    <p class="src">Cada mês usa o realizado quando há lançamento e o planejado nos demais. Recebimentos vêm de <a href="#fluxo">Fluxo de caixa</a>; valores vencidos e não recebidos contam no mês atual. Despesas: as mesmas do Planejamento e da Realização. O acumulado começa em zero em janeiro, sem o saldo que já havia em banco.</p></section><!--pxr-->`;
+      ${[["Receita no DRE",X.rbM],["Receita no caixa",X.cx],["Despesas no caixa",X.dM],["Resultado do DRE",X.orc,1],["Resultado de caixa",X.res,1]].map(([n,v,b])=>`<tr class="${b?"tot":""}"><td>${n}</td>${v.map(x=>`<td class="${x<0?"neg":""}">${brlK(x)}</td>`).join("")}<td class="${sum(v)<0?"neg":""}">${brlK(sum(v))}</td></tr>`).join("")}
+      <tr><td>Caixa acumulado no ano</td>${X.ac.map(x=>`<td class="${x<0?"neg":""}">${brlK(x)}</td>`).join("")}<td></td></tr></tbody></table></div></section><!--pxr-->`;
 }

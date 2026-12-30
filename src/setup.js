@@ -30,9 +30,9 @@ function montarEstrutura(modelo, canais, comFicha){
   for (const [k,v] of Object.entries(M_.extra)) addG(k,...v);
   for (const k of ["pes","mkt","con","ser","fin","inv","dir","out"]) addG(k,...BASE_GRUPOS[k]);
   return {grupos, contas, canais:CH, cmvFicha:ficha, conectores:{contaAzul:true, saipos:!!comFicha}, checklist:[
-    {nome:"Receitas do mês", desc:"Notas fiscais de serviço ou relatório de faturamento de cada linha de receita (PDF, imagem ou planilha)", tipos:["Receita"]},
+    {nome:"Receitas do mês", desc:"Notas fiscais de serviço ou relatório de faturamento de cada linha de receita (PDF ou planilha)", tipos:["Receita"]},
     ...(comFicha?[{nome:"Itens vendidos", desc:"XLSX do Saipos → CMV por ficha técnica", tipos:["Itens vendidos Saipos"]}]:[]),
-    {nome:"Despesas", desc:"CSV do Conta Azul ou comprovantes (Pix, boletos, guias, NFs)", tipos:["Fluxo de caixa Conta Azul","Comprovante de despesa","Planilha de auditoria de despesas"]}]};
+    {nome:"Despesas", desc:"Extrato do banco (OFX), CSV do Conta Azul, notas em XML, planilhas ou comprovantes em PDF", tipos:["Fluxo de caixa Conta Azul","Comprovante de despesa","Planilha de auditoria de despesas"]}]};
 }
 const REGRAS_PADRAO = `Despesas: classifique pelo que foi pago. Custos diretos dos projetos e serviços (prestadores, freelancers, licenças e cloud usados para clientes, viagens de projeto) -> Custo dos serviços prestados. Impostos sobre vendas (Simples/DAS) -> Impostos. Folha, encargos e benefícios -> Pessoal e encargos. Aluguel, energia, água, internet, limpeza -> Ocupação e estrutura. Contabilidade, consultoria, jurídico, softwares -> Serviços de terceiros e sistemas. Juros, parcelas de empréstimo e tarifas -> Despesas financeiras. Pró-labore -> Despesas com diretoria. Sem certeza: "Despesas a identificar" com confiança baixa.
 Receitas: nota fiscal de serviço ou relatório de faturamento vira um lançamento na conta "Receita <linha>" (Projetos, Serviços recorrentes...) com o valor bruto do mês; impostos retidos e comissões vão para a conta de dedução da linha, se existir.`;
@@ -74,7 +74,7 @@ V.config = () => {
   const E=CFG.estrutura, ro=readOnly()||!LIVE.db||LIVE.isAdmin===false, emp=CFG.empresa||{}, pr=Object.assign({}, P_DEF, emp.params||{});
   const sel=(cls,ref,val,opts)=>`<select class="inl" ${ro?"disabled":""} data-${cls}="${ref}">${opts.map(([v,t])=>`<option value="${esc(v)}" ${v===val?"selected":""}>${esc(t)}</option>`).join("")}</select>`;
   const contaOpts=[["","— nenhuma —"],...B.contas.map(c=>[c.id,c.n])];
-  return head("Administração", `Estrutura, metas e regras de ${esc(emp.nome||"empresa")}. Só administradores da empresa alteram esta área; mudanças valem na hora para orçamento, realização, DRE e relatório.`) +
+  return head("Administração", `Estrutura, metas e regras de ${esc(emp.nome||"empresa")}. Só administradores da empresa alteram esta área; mudanças valem na hora para meta, realização, DRE e relatório.`) +
   `${liveBanner()}${LIVE.isAdmin===false?`<p class="status err">Você pode consultar, mas só administradores alteram esta área.</p>`:""}<div class="actions" style="justify-content:flex-end"><span id="liveStatus" class="status" role="status"></span></div>
   ${acessosHTML(ro)}
   <section class="panel"><h2>Metas e limites do farol <small>padrão da empresa para todos os usuários</small></h2><div class="ctl" style="gap:16px">
@@ -89,9 +89,9 @@ V.config = () => {
     <label>Primeiro ano acompanhado<input id="cfAno" type="number" value="${esc(emp.anoInicial)}" ${ro?"disabled":""}></label>
   </div></section>
   <section class="panel"><h2>Centros de custo e contas <small>${B.contas.length} contas · código = plano de contas do sistema financeiro</small></h2>
-    ${E.grupos.map(g=>`<div class="cat"><header><h3>${ro?esc(g.nome):`<input class="inl" data-gnome="${g.id}" value="${esc(g.nome)}" style="width:260px">`}</h3><div class="actions"><span class="src">Papel:</span>${sel("gpapel",g.id,g.papel,PAPEIS)}</div></header>
-      <div class="tw"><table><tbody>${E.contas.filter(c=>c.g===g.id).map(c=>`<tr class="${c.inativa?"off":""}"><td>${ro?esc(c.n):`<input class="inl" data-cnome="${c.id}" value="${esc(c.n)}" style="width:min(340px,60vw)">`}</td><td style="text-align:left">${ro?esc(c.cod||""):`<input class="inl num" data-ccod="${c.id}" value="${esc(c.cod??"")}" placeholder="código" style="width:80px">`}</td><td style="text-align:left">${ro?"":c.inativa?`<button class="btn sm" data-cativ="${c.id}">Reativar</button>`:`<button class="btn sm dan" data-cdel="${c.id}">${emUso(c.id)?"Desativar":"Remover"}</button>`}</td></tr>`).join("")}</tbody></table></div>
-      ${ro?"":`<div class="actions"><input class="inl" data-cnova="${g.id}" placeholder="Nova conta em ${esc(g.nome)}" style="width:260px"><button class="btn sm" data-cadd="${g.id}">Adicionar conta</button></div>`}</div>`).join("")}
+    <div class="cats">${E.grupos.map(g=>`<div class="cat"><header><h3>${ro?esc(g.nome):`<input class="inl" data-gnome="${g.id}" value="${esc(g.nome)}" style="width:260px">`}</h3><div class="actions"><span class="src">Papel:</span>${sel("gpapel",g.id,g.papel,PAPEIS)}</div></header>
+      <div class="tw"><table><tbody>${E.contas.filter(c=>c.g===g.id).map(c=>`<tr class="${c.inativa?"off":""}"><td>${ro?esc(c.n):`<input class="inl" data-cnome="${c.id}" value="${esc(c.n)}" style="width:100%;min-width:150px">`}</td><td style="text-align:left">${ro?esc(c.cod||""):`<input class="inl num" data-ccod="${c.id}" value="${esc(c.cod??"")}" placeholder="código" style="width:80px">`}</td><td style="text-align:left">${ro?"":c.inativa?`<button class="btn sm" data-cativ="${c.id}">Reativar</button>`:`<button class="btn sm dan" data-cdel="${c.id}">${emUso(c.id)?"Desativar":"Remover"}</button>`}</td></tr>`).join("")}</tbody></table></div>
+      ${ro?"":`<div class="actions"><input class="inl" data-cnova="${g.id}" placeholder="Nova conta em ${esc(g.nome)}" style="width:260px"><button class="btn sm" data-cadd="${g.id}">Adicionar conta</button></div>`}</div>`).join("")}</div>
     ${ro?"":`<div class="actions" style="border-top:1px solid var(--line);padding-top:12px"><input class="inl" id="gNovo" placeholder="Novo centro de custo" style="width:240px">${sel("gpnovo","x","fixa",PAPEIS)}<button class="btn sm" id="gAdd">Adicionar centro de custo</button></div>`}
   </section>
   <section class="panel"><h2>Linhas de receita <small>cada linha tem sua conta de receita, deduções (impostos retidos, comissões) e custo direto</small></h2>
@@ -103,11 +103,8 @@ V.config = () => {
   <section class="panel"><h2>Código da estrutura <small>para copiar a estrutura desta empresa para outra, ou para o console do administrador</small></h2>
     <div class="actions"><button class="btn" id="cfCopiar">Copiar código da estrutura</button>${ro?"":`<button class="btn" id="cfColarAbrir">Substituir estrutura por um código…</button>`}</div>
     <div id="cfColar" hidden><textarea id="cfCod" class="regras" style="min-height:90px" placeholder="Cole o código GN1:..."></textarea><div class="actions"><button class="btn dan" id="cfAplicar">Substituir estrutura</button><span class="src">Contas com lançamentos que não existirem no código ficam desativadas, não apagadas.</span></div></div></section>
-  <section class="panel"><h2>Regras de classificação da IA <small>usadas na leitura de PDFs e imagens em Realização</small></h2>
-    <textarea id="cfRegras" class="regras" ${ro?"disabled":""}>${esc((CFG.regras||{}).texto||"")}</textarea>
-    ${ro?"":`<div class="actions"><button class="btn pri" id="cfRegrasSave">Salvar regras</button></div>`}</section>
-  <section class="panel"><h2>Conta Azul: categoria → conta <small>${Object.keys(B.ca).length+Object.keys(LIVE.maps||{}).length} categorias mapeadas</small></h2>
-    <div class="tw" style="max-height:340px"><table><tbody>${[...Object.entries(B.ca).map(([k,v])=>[k,v,"cfg"]),...Object.values(LIVE.maps||{}).map(m=>[m.categoria,m.conta,"aprendido"])].sort((a,b)=>a[0].localeCompare(b[0])).map(([k,v,src])=>`<tr><td>${esc(k)}</td><td style="text-align:left">${v==="ignorar"?`<span class="dim">ignorar (subtotal ou fora do resultado)</span>`:v==="compras"?esc(COMPRAS.n):esc(contaNome(v)||v)}</td><td class="dim" style="text-align:left">${src==="aprendido"?"aprendido na conferência":""}</td></tr>`).join("")||`<tr><td class="dim">Nenhuma categoria ainda. Ao importar o CSV do Conta Azul, as categorias novas pedem a conta uma vez e ficam guardadas.</td></tr>`}</tbody></table></div></section>
+  <section class="panel"><h2>Contas aprendidas nos arquivos <small>o que a Realização já sabe classificar sozinha: ${Object.keys(B.ca).length+Object.keys(LIVE.maps||{}).length}</small></h2>
+    <div class="tw" style="max-height:340px"><table><tbody>${[...Object.entries(B.ca).map(([k,v])=>[k,v,""]),...Object.entries(LIVE.maps||{}).map(([id,m])=>[m.categoria||id,m.conta,id])].sort((a,b)=>String(a[0]).localeCompare(b[0])).map(([k,v,id])=>`<tr><td class="wrap">${esc(k)}</td><td style="text-align:left">${v==="ignorar"?`<span class="dim">não lançar</span>`:esc(contaNome(v)||v)}</td><td>${id&&!ro?`<button class="linkbtn" data-esq="${esc(id)}">esquecer</button>`:""}</td></tr>`).join("")||`<tr><td class="dim">Nenhuma ainda. Quando um arquivo trouxer algo novo, a Realização pergunta a conta uma vez e guarda aqui.</td></tr>`}</tbody></table></div></section>
   ${FICHA?`<section class="panel"><h2>Fichas técnicas <small>custo unitário por produto, usado no CMV por ficha</small></h2>
     <div class="tw" style="max-height:340px"><table><tbody>${Object.entries(B.cost).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${ro?nf2.format(v):`<input class="inl num" data-ficha="${esc(k)}" value="${nf2.format(v)}">`}</td></tr>`).join("")}</tbody></table></div>
     ${ro?"":`<div class="actions"><input class="inl" id="fNovo" placeholder="Produto (nome igual ao do conversor)" style="width:260px"><input class="inl num" id="fCusto" placeholder="Custo R$"><button class="btn sm" id="fAdd">Adicionar</button></div>`}</section>`:""}`;
@@ -139,13 +136,13 @@ function bindConfig(){
   main.querySelectorAll("[data-chded]").forEach(s=>s.onchange=()=>saveEstrutura(e=>{ e.canais[+s.dataset.chded].deducoes=[...s.selectedOptions].map(o=>o.value); }));
   main.querySelectorAll("[data-chcmv]").forEach(s=>s.onchange=()=>saveEstrutura(e=>{ e.canais[+s.dataset.chcmv].cmv=s.value||null; }));
   if ($("chAdd")) $("chAdd").onclick=()=>{ const n=$("chNovo").value.trim(); if(!n) return; saveEstrutura(e=>{ const s=slugId(n); const rg=(e.grupos.find(g=>g.papel==="receita")||{}).id||"rec"; if(!e.contas.some(c=>c.id==="rec_"+s)) e.contas.unshift({id:"rec_"+s,g:rg,n:"Receita "+n}); (e.canais||(e.canais=[])).push({id:s,nome:n,receita:"rec_"+s,deducoes:[]}); }, "Canal adicionado."); };
-  if ($("cfRegrasSave")) $("cfRegrasSave").onclick=()=>{ lastLocalWrite=Date.now(); write(()=>LIVE.db.doc("config/regras").set({texto:$("cfRegras").value}),"Regras salvas."); };
+  main.querySelectorAll("[data-esq]").forEach(b=>b.onclick=()=>{ lastLocalWrite=Date.now(); write(()=>LIVE.db.doc("mapeamentos/"+b.dataset.esq).delete(),"Esquecido. No próximo arquivo, a conta será perguntada de novo."); });
   main.querySelectorAll("[data-ficha]").forEach(i=>i.onchange=()=>{ const v=parseBR(i.value); if(v==null) return; lastLocalWrite=Date.now(); write(()=>LIVE.db.doc("config/fichas").set({custos:{...B.cost,[i.dataset.ficha]:v}}),"Ficha salva."); });
   if ($("fAdd")) $("fAdd").onclick=()=>{ const n=$("fNovo").value.trim(), v=parseBR($("fCusto").value); if(!n||v==null) return; lastLocalWrite=Date.now(); write(()=>LIVE.db.doc("config/fichas").set({custos:{...B.cost,[n]:v}}),"Ficha adicionada."); };
 }
 
 /* ---------- usuários e acessos (Supabase) ---------- */
-const MODULOS_NOMES = [["relatorio","Painel de gestão"],["dre","DRE"],["balanco","Balanço"],["canais","Receita geral"],["portfolio","Portfólio de projetos"],["vendas","Funil de vendas"],["projetos","Projetos"],["servicos","Serviços"],["orcamento","Planejamento"],["fluxo","Fluxo de caixa"],["realizacao","Realização"],["caixa","Caixa da planilha"],["pendencias","Pendências e fechamento"]];
+const MODULOS_NOMES = [["relatorio","Painel de Gestão"],["dre","DRE"],["balanco","Balanço"],["canais","Receita geral"],["portfolio","Portfólio de projetos"],["vendas","Funil de vendas"],["projetos","Projetos"],["servicos","Serviços"],["orcamento","Planejamento"],["fluxo","Fluxo de caixa: recebimentos"],["realizacao","Realização"],["caixa","Fluxo de caixa: entradas e saídas"],["pendencias","Pendências e fechamento"]];
 const ACESSO = {membros:null, convites:null};
 function acessosHTML(ro){
   if (!window.GNS) return "";
@@ -158,10 +155,11 @@ function acessosHTML(ro){
       <td style="text-align:left" class="wrap">${m.modulos&&m.modulos.length?`<span class="chip">${m.modulos.length} selecionados</span>`:`<span class="dim">padrão do papel</span>`} ${ro?"":`<button class="linkbtn" data-mmod="${m.user_id}">ajustar</button>`}</td>
       <td>${ro||m.user_id===GNS.user.id?"":`<button class="btn sm ${m.ativo?"dan":""}" data-mativo="${m.user_id}">${m.ativo?"Bloquear":"Reativar"}</button>`}</td></tr>
       <tr id="mod-${m.user_id}" hidden><td colspan="4"><div class="chips">${MODULOS_NOMES.map(([k,t])=>`<label class="chk"><input type="checkbox" data-mk="${m.user_id}" value="${k}" ${(m.modulos&&m.modulos.length?m.modulos:(GNS.MODULOS_PADRAO[m.papel]||MODULOS_NOMES.map(x=>x[0]))).includes(k)?"checked":""}> ${t}</label>`).join("")}</div><div class="actions"><button class="btn sm pri" data-msalvar="${m.user_id}">Salvar módulos</button><button class="btn sm" data-mpadrao="${m.user_id}">Voltar ao padrão do papel</button></div></td></tr>`).join("")}
-    ${(cs||[]).map(c=>`<tr><td>${esc(c.email)} <span class="chip">convite pendente</span></td><td style="text-align:left">${esc(P[c.papel])}</td><td></td><td>${ro?"":`<button class="btn sm" data-ccanc="${c.id}">Cancelar convite</button>`}</td></tr>`).join("")}
+    ${(cs||[]).map(c=>`<tr><td>${esc(c.email)} <span class="chip">convite pendente</span></td><td style="text-align:left">${esc(P[c.papel])}</td><td></td><td>${ro?"":`<button class="btn sm" data-ccopia="${esc(c.email)}">Copiar mensagem</button> <button class="btn sm" data-ccanc="${c.id}">Cancelar convite</button>`}</td></tr>`).join("")}
     </tbody></table></div>`}
     ${ro?"":`<form class="actions" id="convForm" autocomplete="off"><input class="inl" type="email" id="convMail" required placeholder="e-mail da pessoa" style="width:240px">${papelSel('id="convPapel"',"gestor",false)}<button class="btn pri" type="submit">Convidar</button></form>
-    <p class="note">A pessoa entra com Google ou com link por e-mail usando este endereço; o acesso é liberado no primeiro login. Papéis: Administrador (tudo), Gestor (orçamento, ações, relatório), Financeiro (realização, pendências), Leitor (consulta).</p>`}
+    <p class="note">O convite libera o acesso, mas não envia e-mail sozinho: depois de convidar, copie a mensagem e mande para a pessoa. No primeiro acesso ela cria a própria senha. Papéis: Administrador (tudo), Gestor (meta, ações, relatório), Financeiro (realização, pendências), Leitor (consulta).</p>`}
+    <textarea id="convTxt" class="regras" style="min-height:210px" aria-label="Mensagem do convite" hidden></textarea>
   </section>`;
 }
 async function carregarAcessos(){
@@ -180,8 +178,9 @@ function bindAcessos(){
   m.querySelectorAll("[data-mmod]").forEach(b=>b.onclick=()=>{ const r=$("mod-"+b.dataset.mmod); r.hidden=!r.hidden; });
   m.querySelectorAll("[data-msalvar]").forEach(b=>b.onclick=()=>{ const uid=b.dataset.msalvar; const sel=[...m.querySelectorAll(`[data-mk="${uid}"]:checked`)].map(i=>i.value); upd(uid,{modulos:sel},"Módulos salvos."); });
   m.querySelectorAll("[data-mpadrao]").forEach(b=>b.onclick=()=>upd(b.dataset.mpadrao,{modulos:null},"Módulos voltaram ao padrão do papel."));
+  m.querySelectorAll("[data-ccopia]").forEach(b=>b.onclick=async()=>{ const t=GNS.textoConvite(GNS.empresa.nome,b.dataset.ccopia,GNS.empresa.slug); try{ await navigator.clipboard.writeText(t); setStatus("Mensagem copiada. Cole no WhatsApp ou no e-mail da pessoa."); }catch(e){ setStatus("Selecione e copie a mensagem abaixo da lista."); const p=document.getElementById("convTxt"); p.hidden=false; p.value=t; p.select(); } });
   m.querySelectorAll("[data-ccanc]").forEach(b=>b.onclick=async()=>{ await GNS.sb.from("convites").delete().eq("id",b.dataset.ccanc); setStatus("Convite cancelado."); carregarAcessos(); });
   if ($("convForm")) $("convForm").onsubmit=async e=>{ e.preventDefault(); const email=$("convMail").value.trim().toLowerCase(); if(!email) return;
     const {error}=await GNS.sb.from("convites").upsert({empresa_id:GNS.empresa.id, email, papel:$("convPapel").value},{onConflict:"empresa_id,email"});
-    setStatus(error?"Não foi possível convidar ("+error.message+").":`Convite registrado para ${email}. Envie o link da plataforma para a pessoa entrar.`, !!error); carregarAcessos(); };
+    setStatus(error?"Não foi possível convidar ("+error.message+").":`Acesso liberado para ${email}. Agora use “Copiar mensagem” e envie para a pessoa.`, !!error); carregarAcessos(); };
 }

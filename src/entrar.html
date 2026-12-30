@@ -1,0 +1,31 @@
+<div class="fundo"><main class="larg entrada">
+  <div class="larguinha">
+    <div class="marca">__LOGO__</div>
+    <h1>Um acesso.<br><em>Toda a sua gestão.</em></h1>
+    <p class="sub">Metas, projetos, contratos e resultado da sua empresa de tecnologia em um só lugar.</p>
+  </div>
+  <div class="cartao" id="cartao">
+    <section id="secLogin" hidden>
+      <h2>Entre na sua conta</h2><p>Use o e-mail do seu convite.</p>
+      <form id="fSenha"><label>E-mail<input type="email" id="email" required autocomplete="email"></label><label>Senha<input type="password" id="senha" required autocomplete="current-password"></label><button class="bt cheio" type="submit">Entrar</button></form>
+      <div class="rodape"><button class="txt" type="button" id="irLink">Primeiro acesso ou esqueci a senha</button><button class="txt" type="button" id="irLista" hidden>Voltar para a escolha da empresa</button></div>
+    </section>
+    <section id="secLink" hidden>
+      <h2>Receba um link de acesso</h2><p>Enviamos um link para o e-mail do seu convite. Depois de entrar, você cria a sua senha.</p>
+      <form id="fLink"><label>E-mail<input type="email" id="emailLink" required autocomplete="email"></label><button class="bt cheio" type="submit">Enviar link</button><button class="bt linha" type="button" id="google" hidden>Entrar com Google</button></form>
+      <form id="fCod" hidden style="margin-top:18px"><label>Código do e-mail, se houver<input id="codigo" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,12}" required></label><button class="bt linha" type="submit">Entrar com o código</button></form>
+      <div class="rodape"><button class="txt" type="button" id="irSenha">Entrar com senha</button></div>
+    </section>
+    <section id="secSenha" hidden>
+      <h2>Crie sua senha</h2><p>Nos próximos acessos, você entra direto com ela.</p>
+      <form id="fNova"><input type="email" id="emailSenha" autocomplete="username" hidden><label>Nova senha<input type="password" id="nova1" required minlength="8" autocomplete="new-password"></label><label>Repita a senha<input type="password" id="nova2" required minlength="8" autocomplete="new-password"></label><button class="bt cheio" type="submit">Salvar senha</button></form>
+      <div class="rodape"><button class="txt" type="button" id="depois">Agora não</button></div>
+    </section>
+    <section id="secLista" hidden>
+      <h2 id="listaTit" tabindex="-1">Escolha a empresa</h2><p id="quem"></p>
+      <div id="lista"></div>
+      <div class="rodape"><button class="txt" type="button" id="sair">Sair</button></div>
+    </section>
+    <p id="msg" role="status">Verificando seu acesso…</p>
+  </div>
+</main></div>

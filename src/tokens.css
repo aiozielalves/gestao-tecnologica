@@ -1,0 +1,20 @@
+/* Cores e fontes da Gestão Tecnológica. As cores de destaque vêm de src/tema.json (azul ou verde).
+   Tema escuro nas telas; o tema claro vale só para impressão e para o relatório baixado. */
+:root{
+  color-scheme:dark;
+  --accent-btn:__ACCENT__; --accent-hover:__ACCENTHOVER__; --claro:__CLARO__; --brilho:__BRILHO__; --gt-logo:__LOGO__;
+  --noite:#101214; --noite-2:#14191c; --noite-linha:rgba(255,255,255,.14); --noite-texto:#f3f5f6; --noite-suave:#b9c1c5;
+  --bg:var(--noite); --surface:#171c20; --rail:#0c0e10; --sunk:#20272c; --campo:#0d1012; --line:#2d353b; --line-forte:#465159; --fg:var(--noite-texto); --muted:#a7b1b6; --plan:#6f7d87;
+  --accent:__GRAFICO__; --accent-soft:color-mix(in srgb,__GRAFICO__ 18%,#171c20); --link:var(--claro);
+  --good:#35b87a; --good-bg:#15332a; --warn:#e0a030; --warn-bg:#38301c; --bad:#f2756c; --bad-bg:#3d2324; --neu:#a7b1b6; --neu-bg:#262e33;
+  --c1:__GRAFICO__; --c2:#1fa37a; --c3:#c98500; --c4:#a277e8; --c5:#e0607e; --ifood:var(--c5); --anota:var(--c1);
+  --shadow:none; --sombra:0 14px 40px rgba(0,0,0,.45);
+  --f-display:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; --f-body:var(--f-display); --f-mono:var(--f-display);
+}
+/*claro*/:root[data-tema=claro]{
+  color-scheme:light;
+  --bg:#fff; --surface:#fff; --sunk:#eff1f3; --campo:#fff; --line:#dfe3e6; --line-forte:#b5bec4; --fg:#16191c; --muted:#5b656c; --plan:#8b969e;
+  --accent:__ACCENT__; --accent-soft:__ACCENTSOFT__; --link:__ACCENT__;
+  --good:#1d7a43; --good-bg:#e3f4e9; --warn:#8a5b00; --warn-bg:#fdf1d6; --bad:#b3261e; --bad-bg:#fbe4e1; --neu:#5b656c; --neu-bg:#eceff1;
+  --c1:__ACCENT__; --c2:#0f8f66; --c3:#c07a00; --c4:#7a4fd0; --c5:#cf3f63;
+}/*fim*/
